@@ -2,14 +2,14 @@ name: CI
 
 # ------------------------------------------------------------------------------
 # AI Kill Switch Protocol CI Workflow
-# Lint (ruff), format check (black), and the pytest suite on every push and PR.
+# Lint (ruff), format check (black), and the pytest suite on every push and PR,
+# plus the client-term scrub tool tests shared across TFG repos.
 # ------------------------------------------------------------------------------
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -47,3 +47,27 @@ jobs:
 
       - name: Run tests
         run: pytest tests/ -v --tb=short
+
+  scrub:
+    name: Scrub tool tests (history scan runs locally)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest tools -q -o addopts=""
+      - name: Scan every commit
+        env:
+          SCRUB_TERMS: ${{ secrets.SCRUB_TERMS }}
+        # The banned-terms list is kept off GitHub by default; the owner's local
+        # pre-push hook runs this scan. If a SCRUB_TERMS secret is set, CI runs it too.
+        run: |
+          if [ -z "$SCRUB_TERMS" ]; then
+            echo "::notice::SCRUB_TERMS not set; history scan runs locally before each push."
+          else
+            python tools/scrub_check.py --history
+          fi

@@ -1,27 +1,48 @@
+# Environment & Secrets — NEVER commit these
+.env
+.env.*
+!.env.example
+
+# Client-term blocklist for tools/scrub_check.py — NEVER commit (it would identify clients)
+.scrub-terms
+
+# SMART-on-FHIR Private Keys — NEVER commit
+keys/
+*.pem
+*.key
+*.p12
+*.pfx
+
 # Python
 __pycache__/
 *.py[cod]
-*.egg-info/
+*$py.class
 build/
 dist/
+*.egg-info/
+*.egg
+.eggs/
 
-# Virtual environments
-.venv/
+# Virtual Environments
 venv/
+.venv/
+env/
 
-# Tool caches
+# Testing & tool caches
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 .coverage
 htmlcov/
+.tox/
 
-# Secrets — never commit real credentials (.env.example is the template)
-.env
-.env.*
-!.env.example
-
-# Editors / OS
+# IDE / OS
 .vscode/
 .idea/
+*.swp
+*.swo
 .DS_Store
+
+# Logs
+*.log
+logs/

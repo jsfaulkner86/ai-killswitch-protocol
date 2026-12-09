@@ -1,0 +1,14 @@
+{
+  "name": "ai-killswitch-protocol",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "postCreateCommand": "pip install -r requirements.txt -r requirements-dev.txt",
+  "postAttachCommand": "echo 'Try: python -m pytest -q   (no devices, EHR or credentials needed)'",
+  "customizations": {
+    "codespaces": {
+      "openFiles": [
+        "README.md",
+        "protocol/killswitch-policy.yaml"
+      ]
+    }
+  }
+}

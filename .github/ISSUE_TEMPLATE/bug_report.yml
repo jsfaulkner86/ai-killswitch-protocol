@@ -1,0 +1,46 @@
+name: Bug report
+description: A trigger fired when it shouldn't have, failed to fire, or a module crashed or logged the wrong thing.
+labels: [bug]
+body:
+  - type: dropdown
+    id: trigger
+    attributes:
+      label: Trigger or module affected
+      options:
+        - AT-001 confidence threshold
+        - AT-002 hallucination detection
+        - AT-003 FHIR sync failure
+        - AT-004 drift detection
+        - AT-005 IoT stream validation
+        - AT-006 / AT-007 / AT-008
+        - Alert dispatcher
+        - Protocol or governance docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Synthetic input that shows the problem
+      description: A synthetic reading, distribution or FHIR resource. Synthetic data only.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+      description: For example, "expected AT-005 to fire; it returned valid=True".
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+  - type: checkboxes
+    id: no-phi
+    attributes:
+      label: Data check
+      options:
+        - label: This issue contains no real patient data, credentials or production endpoints.
+          required: true

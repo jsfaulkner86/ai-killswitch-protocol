@@ -22,6 +22,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 - `.gitignore`; audit-before-halt ordering tests for both triggers; boundary tests for every plausibility rule.
+- Repository standards shared with the other TFG repos: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, PR template, issue forms (bug report, feature request, private security link), Dependabot, Codespaces devcontainer, CI and Codespaces README badges.
+- `tools/scrub_check.py` client-term scrub check (with tests) and a CI job; the term list stays in a git-ignored `.scrub-terms` or the `SCRUB_TERMS` secret.
 
 ---
 

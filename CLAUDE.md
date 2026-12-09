@@ -86,6 +86,18 @@ make drift       # run drift detection example
 
 ---
 
+## Related Repos (Healthcare Agent Portfolio)
+
+Sibling repos that share this repo's standards (CI, issue forms, scrub check, CONTRIBUTING):
+
+- [`ehr-mcp`](https://github.com/jsfaulkner86/ehr-mcp) — FHIR R4 MCP server and shared EHR data layer
+- [`world-multi-agent-system-for-healthcare`](https://github.com/jsfaulkner86/world-multi-agent-system-for-healthcare) — multi-agent coordination
+- [`healthcare-compliance-guardrail`](https://github.com/jsfaulkner86/healthcare-compliance-guardrail)
+- [`clinical-triage-agent`](https://github.com/jsfaulkner86/clinical-triage-agent)
+- [`pph-risk-scoring-agent`](https://github.com/jsfaulkner86/pph-risk-scoring-agent)
+
+---
+
 ## Never Do
 
 - Do not log PHI fields (name, MRN, DOB, diagnosis) — use pseudonymized IDs only
@@ -93,3 +105,4 @@ make drift       # run drift detection example
 - Do not change trigger IDs (`AT-001` through `AT-005`) without updating `protocol/killswitch-policy.yaml`
 - Do not add new plausibility rules to `iot_validator.py` without a matching test in `tests/test_iot_validator.py`
 - Do not mock the audit log in production — only mock in tests
+- Do not commit `.scrub-terms` or any client name — `tools/scrub_check.py` enforces this

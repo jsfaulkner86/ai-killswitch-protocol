@@ -95,7 +95,7 @@ target-version = ["py311"]
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-testpaths = ["tests"]
+testpaths = ["tests", "tools"]
 pythonpath = ["."]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
