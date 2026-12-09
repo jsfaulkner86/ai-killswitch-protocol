@@ -68,7 +68,7 @@ kill_switch_integration:
       reason: "AKSP Kill Switch Event — see audit log"
   reconnect_on_reinstatement: true
   reconnect_validation_required: true
-  reconnect_validation_ref: "/digital-twins/fhir-sync-validation.yaml"
+  reconnect_validation_ref: "/digital_twins/fhir-sync-validation.yaml"
 
 ---
 

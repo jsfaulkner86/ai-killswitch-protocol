@@ -7,6 +7,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Fixed — fail-closed safety
+- **IoT validator (AT-005):** NaN, ±infinity, boolean and `None` values now fire AT-005 instead of passing as valid. Empty readings and readings with no recognized metrics fail closed. Unrecognized metrics are recorded on the result and logged (`UNRECOGNIZED_METRIC`) for rule review.
+- **Drift detection (AT-004):** production values outside the baseline range now count toward PSI/KL via open-ended tail buckets (previously dropped; KL returned `NaN` on disjoint distributions). Empty or non-finite inputs now return `HALT` with `details.reason = "invalid_input"`.
+
+### Fixed — build and tooling
+- Renamed Python modules to importable names (`digital_twins/`, `iot_validator.py`, `drift_detection.py`, `fhir_r4_client.py`, `alert_dispatcher.py`) and updated all references. The test suite previously collected zero tests.
+- Repaired truncated `tests/test_iot_validator.py`; corrected the mislabeled `warning_distributions` fixture (it produced HALT, not WARNING).
+- `pyproject.toml`: valid build backend (`setuptools.build_meta`), added missing `requests` dependency, `pythonpath` for pytest.
+- CI now runs ruff, black and pytest on Python 3.11 and 3.12 (previously stubbed `echo` steps).
+- Modules no longer call `logging.basicConfig()` on import; only the `__main__` examples configure logging.
+
+### Added
+- `.gitignore`; audit-before-halt ordering tests for both triggers; boundary tests for every plausibility rule.
+
+---
+
 ## [1.0.0] — 2026-04-06
 
 ### Added

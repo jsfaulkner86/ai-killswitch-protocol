@@ -88,17 +88,17 @@ ai-killswitch-protocol/
 │   ├── circuit-breaker.yaml
 │   └── confidence-threshold.yaml
 │
-├── digital-twins/               ← Twin registry, drift detection, FHIR sync validation, sim guard
+├── digital_twins/               ← Twin registry, drift detection, FHIR sync validation, sim guard
 │   ├── twin-registry.yaml
-│   ├── drift-detection.py
+│   ├── drift_detection.py
 │   ├── fhir-sync-validation.yaml
 │   └── sim-guard.yaml
 │
 ├── integrations/                ← Epic webhook, FHIR R4 client, IoT validator, alert dispatcher
 │   ├── epic-webhook.yaml
-│   ├── fhir-r4-client.py
-│   ├── iot-validator.py
-│   └── alert-dispatcher.py
+│   ├── fhir_r4_client.py
+│   ├── iot_validator.py
+│   └── alert_dispatcher.py
 │
 ├── governance/                  ← Audit log schema, RBAC, incident response, data retention
 │   ├── audit-log-schema.yaml

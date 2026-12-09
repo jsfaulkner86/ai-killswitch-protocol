@@ -80,7 +80,7 @@ trigger_conditions:
     - id: AT-004
       name: model_drift_exceeded
       description: Population Stability Index (PSI) or KL divergence exceeds defined bounds
-      threshold_source: "/digital-twins/drift-detection.py"
+      threshold_source: "/digital_twins/drift_detection.py"
       action: suspend_twin_inference
       tier: 0
 

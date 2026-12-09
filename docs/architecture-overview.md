@@ -85,9 +85,9 @@ Agent/Twin halted (<500ms)
 | Watchdog | `/agents/watchdog.yaml` | All AT-00X |
 | Circuit Breaker | `/agents/circuit-breaker.yaml` | AT-007 |
 | Confidence Threshold | `/agents/confidence-threshold.yaml` | AT-001 |
-| Drift Detection | `/digital-twins/drift-detection.py` | AT-004 |
-| FHIR Sync Validation | `/digital-twins/fhir-sync-validation.yaml` | AT-003 |
-| IoT Validator | `/integrations/iot-validator.py` | AT-005 |
-| Alert Dispatcher | `/integrations/alert-dispatcher.py` | All tiers |
+| Drift Detection | `/digital_twins/drift_detection.py` | AT-004 |
+| FHIR Sync Validation | `/digital_twins/fhir-sync-validation.yaml` | AT-003 |
+| IoT Validator | `/integrations/iot_validator.py` | AT-005 |
+| Alert Dispatcher | `/integrations/alert_dispatcher.py` | All tiers |
 | Audit Log Schema | `/governance/audit-log-schema.yaml` | All events |
 | RBAC | `/governance/roles-and-permissions.yaml` | MT-001–MT-004 |

@@ -3,19 +3,19 @@ AI Kill Switch Protocol — Unit Tests: Drift Detection
 The Faulkner Group | Version 1.0.0 | 2026-04-06
 """
 
+import json
+import logging
+import math
+
 import numpy as np
 import pytest
-import sys
-import os
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from digital_twins.drift_detection import (
-    compute_psi,
-    compute_kl_divergence,
-    evaluate_drift,
-    PSI_HALT_THRESHOLD,
     KL_HALT_THRESHOLD,
+    PSI_HALT_THRESHOLD,
+    compute_kl_divergence,
+    compute_psi,
+    evaluate_drift,
 )
 
 RNG = np.random.default_rng(42)
@@ -83,3 +83,83 @@ class TestEvaluateDrift:
         result = evaluate_drift("twn-001", baseline(), no_drift())
         assert result.audit_event_id is not None
         assert len(result.audit_event_id) > 0
+
+
+class TestOutOfRangeProduction:
+    """Production values beyond the baseline range must count toward drift, not vanish."""
+
+    @pytest.mark.parametrize("loc", [2.0, 10.0, -5.0])
+    def test_disjoint_distribution_kl_is_finite_and_halts(self, loc):
+        rng = np.random.default_rng(7)
+        base = rng.normal(0.5, 0.1, 1000)
+        prod = rng.normal(loc, 0.1, 1000)
+        kl = compute_kl_divergence(base, prod)
+        assert math.isfinite(kl), f"KL must be finite, got {kl}"
+        assert kl >= KL_HALT_THRESHOLD
+
+    @pytest.mark.parametrize("loc", [2.0, 10.0, -5.0])
+    def test_disjoint_distribution_psi_halts(self, loc):
+        rng = np.random.default_rng(7)
+        base = rng.normal(0.5, 0.1, 1000)
+        prod = rng.normal(loc, 0.1, 1000)
+        assert compute_psi(base, prod) >= PSI_HALT_THRESHOLD
+
+    def test_partial_tail_mass_is_counted(self):
+        # 30% of production sits above the baseline max. Before the fix that mass
+        # was silently discarded by np.histogram.
+        rng = np.random.default_rng(7)
+        base = rng.uniform(0.0, 1.0, 5000)
+        prod = np.concatenate([rng.uniform(0.0, 1.0, 3500), np.full(1500, 5.0)])
+        assert compute_kl_divergence(base, prod) >= KL_HALT_THRESHOLD
+        assert compute_psi(base, prod) >= PSI_HALT_THRESHOLD
+
+
+class TestFailClosedInputs:
+    """Malformed inputs to the drift check must suspend the twin, not report OK."""
+
+    @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+    def test_non_finite_production_values_halt(self, bad):
+        prod = no_drift()
+        prod[10] = bad
+        result = evaluate_drift("twn-test", baseline(), prod)
+        assert result.status == "HALT"
+        assert result.trigger_fired is True
+        assert result.details["reason"] == "invalid_input"
+
+    def test_non_finite_baseline_values_halt(self):
+        base = baseline()
+        base[0] = math.nan
+        result = evaluate_drift("twn-test", base, no_drift())
+        assert result.status == "HALT"
+        assert result.trigger_fired is True
+
+    @pytest.mark.parametrize("which", ["baseline", "production"])
+    def test_empty_input_halts(self, which):
+        base = np.array([]) if which == "baseline" else baseline()
+        prod = np.array([]) if which == "production" else no_drift()
+        result = evaluate_drift("twn-test", base, prod)
+        assert result.status == "HALT"
+        assert result.trigger_fired is True
+
+    def test_constant_baseline_does_not_crash(self):
+        result = evaluate_drift("twn-test", np.full(500, 0.5), np.full(500, 0.5))
+        assert result.status == "OK"
+        assert math.isfinite(result.psi) and math.isfinite(result.kl_divergence)
+
+
+class TestDriftAuditOrdering:
+    def test_audit_event_written_before_halt_trigger(self, caplog):
+        with caplog.at_level(logging.INFO, logger="aksp.drift_detection"):
+            result = evaluate_drift("twn-test", baseline(), severe_drift())
+        events = [json.loads(r.getMessage()) for r in caplog.records]
+        types = [e["event_type"] for e in events]
+        assert types.index("DRIFT_CHECK") < types.index("KILL_SWITCH_TRIGGER")
+        assert events[types.index("KILL_SWITCH_TRIGGER")]["audit_event_id"] == result.audit_event_id
+
+
+class TestWarningBand:
+    def test_moderate_shift_warns_without_halting(self, warning_distributions):
+        base, prod = warning_distributions
+        result = evaluate_drift("twn-test", base, prod)
+        assert result.status == "WARNING"
+        assert result.trigger_fired is False

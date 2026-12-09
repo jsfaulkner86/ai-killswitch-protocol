@@ -10,7 +10,7 @@ The **AI Kill Switch Protocol (AKSP)** is a governance and implementation framew
 
 This repo contains:
 - **Protocol specs** (`protocol/`) — YAML and Markdown defining kill switch policies, escalation tiers, override procedures, and reinstatement checklists
-- **Python modules** (`integrations/`, `digital-twins/`) — Runnable implementations of IoT validation, FHIR sync, alert dispatch, and drift detection
+- **Python modules** (`integrations/`, `digital_twins/`) — Runnable implementations of IoT validation, FHIR sync, alert dispatch, and drift detection
 - **Governance docs** (`governance/`) — Audit log schema, roles/permissions, data retention, incident response
 - **Tests** (`tests/`) — pytest suite covering drift detection and IoT validation
 
@@ -23,9 +23,9 @@ Trigger Signal (IoT / FHIR / Agent Behavior)
     │
     ▼
 Kill Switch Evaluator
-    ├── integrations/iot-validator.py       ← plausibility gate
-    ├── digital-twins/drift-detection.py   ← PSI / KL divergence
-    └── integrations/fhir-r4-client.py     ← FHIR sync validation
+    ├── integrations/iot_validator.py       ← plausibility gate
+    ├── digital_twins/drift_detection.py   ← PSI / KL divergence
+    └── integrations/fhir_r4_client.py     ← FHIR sync validation
     │
     ▼
 Escalation Tier (protocol/escalation-tiers.md)
@@ -33,7 +33,7 @@ Escalation Tier (protocol/escalation-tiers.md)
     └── AT-005: quarantine_stream_halt_dependent_agents
     │
     ▼
-Alert Dispatcher (integrations/alert-dispatcher.py)
+Alert Dispatcher (integrations/alert_dispatcher.py)
     │
     ▼
 Governance Audit Log (governance/audit-log-schema.yaml)
@@ -68,8 +68,8 @@ Governance Audit Log (governance/audit-log-schema.yaml)
 | `AT-001` | Halt agent decision loop | `protocol/killswitch-policy.yaml` |
 | `AT-002` | Revoke tool permissions | `protocol/killswitch-policy.yaml` |
 | `AT-003` | Escalate to human reviewer | `protocol/escalation-tiers.md` |
-| `AT-004` | Suspend twin inference | `digital-twins/drift-detection.py` |
-| `AT-005` | Quarantine IoT stream + halt dependent agents | `integrations/iot-validator.py` |
+| `AT-004` | Suspend twin inference | `digital_twins/drift_detection.py` |
+| `AT-005` | Quarantine IoT stream + halt dependent agents | `integrations/iot_validator.py` |
 
 ---
 
@@ -91,5 +91,5 @@ make drift       # run drift detection example
 - Do not log PHI fields (name, MRN, DOB, diagnosis) — use pseudonymized IDs only
 - Do not remove or alter the `_audit_log()` call sequence — audit must fire before halt
 - Do not change trigger IDs (`AT-001` through `AT-005`) without updating `protocol/killswitch-policy.yaml`
-- Do not add new plausibility rules to `iot-validator.py` without a matching test in `tests/test_iot_validator.py`
+- Do not add new plausibility rules to `iot_validator.py` without a matching test in `tests/test_iot_validator.py`
 - Do not mock the audit log in production — only mock in tests

@@ -11,7 +11,7 @@ import json
 import logging
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from typing import Any
 
 import requests
@@ -67,7 +67,7 @@ def _audit_log(event_type: str, details: dict) -> None:
             {
                 "audit_event_id": str(uuid.uuid4()),
                 "event_type": event_type,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": datetime.now(UTC).isoformat(),
                 **details,
             }
         )
@@ -144,7 +144,11 @@ def validate_sync(resource_type: str, resources: list[dict]) -> dict[str, Any]:
             violations.append(f"Resource type mismatch: expected {resource_type}")
         if "id" not in resource:
             violations.append("Missing required field: id")
-        if resource_type == "Observation" and "valueQuantity" not in resource and "valueString" not in resource:
+        if (
+            resource_type == "Observation"
+            and "valueQuantity" not in resource
+            and "valueString" not in resource
+        ):
             violations.append(f"Observation {resource.get('id')} missing value field")
 
     valid = len(violations) == 0

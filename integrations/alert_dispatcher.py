@@ -12,7 +12,7 @@ import json
 import logging
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from enum import IntEnum
 from typing import Any
 
@@ -61,7 +61,7 @@ def dispatch_halt_alert(
     if audit_event_id is None:
         audit_event_id = str(uuid.uuid4())
 
-    event_ts = datetime.now(timezone.utc).isoformat()
+    event_ts = datetime.now(UTC).isoformat()
     results: dict[str, Any] = {}
 
     # Tier 0, 1, 2, 3 — always notify on-call clinician via PagerDuty
@@ -89,7 +89,9 @@ def dispatch_halt_alert(
     )
 
     # Tier 0+ — CMIO SMS + email within 5 minutes
-    results["cmio_sms"] = _send_sms(CMIO_PHONE, f"[AKSP T{tier}] Kill Switch fired: {agent_or_twin_id}. Trigger: {trigger_id}.")
+    results["cmio_sms"] = _send_sms(
+        CMIO_PHONE, f"[AKSP T{tier}] Kill Switch fired: {agent_or_twin_id}. Trigger: {trigger_id}."
+    )
     results["cmio_email"] = _send_email(
         to=CMIO_EMAIL,
         subject=f"[AKSP Tier {tier}] Kill Switch Event — {agent_or_twin_id}",
@@ -98,10 +100,20 @@ def dispatch_halt_alert(
 
     # Tier 2+ — CIO, Legal, EHR Liaison
     if tier >= 2:
-        results["cio_sms"] = _send_sms(CIO_PHONE, f"[AKSP T{tier}] Kill Switch: {agent_or_twin_id}.")
-        results["cio_email"] = _send_email(CIO_EMAIL, f"[AKSP Tier {tier}] Kill Switch", f"Audit ID: {audit_event_id}")
-        results["legal_email"] = _send_email(LEGAL_EMAIL, f"[AKSP Tier {tier}] Legal Notice", f"Audit ID: {audit_event_id}")
-        results["ehr_liaison_email"] = _send_email(EHR_LIAISON_EMAIL, f"[AKSP Tier {tier}] EHR Disconnect Notice", f"Audit ID: {audit_event_id}")
+        results["cio_sms"] = _send_sms(
+            CIO_PHONE, f"[AKSP T{tier}] Kill Switch: {agent_or_twin_id}."
+        )
+        results["cio_email"] = _send_email(
+            CIO_EMAIL, f"[AKSP Tier {tier}] Kill Switch", f"Audit ID: {audit_event_id}"
+        )
+        results["legal_email"] = _send_email(
+            LEGAL_EMAIL, f"[AKSP Tier {tier}] Legal Notice", f"Audit ID: {audit_event_id}"
+        )
+        results["ehr_liaison_email"] = _send_email(
+            EHR_LIAISON_EMAIL,
+            f"[AKSP Tier {tier}] EHR Disconnect Notice",
+            f"Audit ID: {audit_event_id}",
+        )
 
     _audit_log(tier, agent_or_twin_id, trigger_id, audit_event_id, event_ts, results)
     return results
@@ -137,7 +149,9 @@ def _send_email(to: str, subject: str, body: str) -> str:
     if not to:
         return "skipped:no_recipient"
     try:
-        r = requests.post(EMAIL_API_ENDPOINT, json={"to": to, "subject": subject, "body": body}, timeout=5)
+        r = requests.post(
+            EMAIL_API_ENDPOINT, json={"to": to, "subject": subject, "body": body}, timeout=5
+        )
         return f"sent:{r.status_code}"
     except Exception as e:
         logger.error(f"Email dispatch failed to {to}: {e}")
@@ -157,13 +171,15 @@ def _send_sms(phone: str, message: str) -> str:
 
 def _audit_log(tier, agent_id, trigger_id, audit_event_id, ts, results) -> None:
     logger.info(
-        json.dumps({
-            "audit_event_id": audit_event_id,
-            "event_type": "ALERT_DISPATCHED",
-            "tier": tier,
-            "agent_or_twin_id": agent_id,
-            "trigger_id": trigger_id,
-            "timestamp": ts,
-            "dispatch_results": results,
-        })
+        json.dumps(
+            {
+                "audit_event_id": audit_event_id,
+                "event_type": "ALERT_DISPATCHED",
+                "tier": tier,
+                "agent_or_twin_id": agent_id,
+                "trigger_id": trigger_id,
+                "timestamp": ts,
+                "dispatch_results": results,
+            }
+        )
     )
