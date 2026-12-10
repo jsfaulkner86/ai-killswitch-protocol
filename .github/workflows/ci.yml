@@ -1,57 +1,73 @@
 name: CI
 
 # ------------------------------------------------------------------------------
-# AI Kill Switch Protocol CI Workflow — Developer Template
-#
-# STATUS: Stubbed. All steps echo and pass.
-# Activate each step by replacing the echo with the real command.
-#
-# Step activation checklist:
-#   [ ] Install deps   — uncomment pip install block
-#   [ ] Lint (ruff)    — replace echo with: ruff check integrations/ digital-twins/ tests/
-#   [ ] Format (black) — replace echo with: black --check integrations/ digital-twins/ tests/
-#   [ ] Tests          — replace echo with: pytest tests/ -v --tb=short
+# AI Kill Switch Protocol CI Workflow
+# Lint (ruff), format check (black), and the pytest suite on every push and PR,
+# plus the client-term scrub tool tests shared across TFG repos.
 # ------------------------------------------------------------------------------
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   test:
-    name: Lint & Test
+    name: Lint & Test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
+          cache: pip
 
       - name: Install dependencies
-        # TODO: uncomment when ready to activate
-        # run: |
-        #   python -m pip install --upgrade pip
-        #   pip install -r requirements.txt
-        #   pip install -r requirements-dev.txt
-        run: echo "[stub] install deps — not yet active"
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Lint (ruff)
-        # TODO: replace echo with: ruff check integrations/ digital-twins/ tests/
-        run: echo "[stub] ruff lint — not yet active"
+        run: ruff check integrations/ digital_twins/ tests/
 
       - name: Format check (black)
-        # TODO: replace echo with: black --check integrations/ digital-twins/ tests/
-        run: echo "[stub] black format check — not yet active"
+        run: black --check integrations/ digital_twins/ tests/
 
       - name: Run tests
-        # TODO: replace echo with: pytest tests/ -v --tb=short
-        # env:
-        #   ORCHESTRATION_HALT_URL: https://mock-halt.example.com/halt
-        #   FHIR_BASE_URL: https://mock-fhir.example.com/api/FHIR/R4
-        run: echo "[stub] pytest — not yet active"
+        run: pytest tests/ -v --tb=short
+
+  scrub:
+    name: Scrub tool tests (history scan runs locally)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest tools -q -o addopts=""
+      - name: Scan every commit
+        env:
+          SCRUB_TERMS: ${{ secrets.SCRUB_TERMS }}
+        # The banned-terms list is kept off GitHub by default; the owner's local
+        # pre-push hook runs this scan. If a SCRUB_TERMS secret is set, CI runs it too.
+        run: |
+          if [ -z "$SCRUB_TERMS" ]; then
+            echo "::notice::SCRUB_TERMS not set; history scan runs locally before each push."
+          else
+            python tools/scrub_check.py --history
+          fi

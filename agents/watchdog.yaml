@@ -53,25 +53,25 @@ monitored_metrics:
       action_on_breach: "trigger AT-008 (runaway loop halt)"
 
     - metric: scope_boundary_violation
-      source: "action permission checker"
-      check_frequency_ms: 100
+      source: "/integrations/scope_guard.py (permissions in /agents/agent-registry.yaml)"
+      evaluation: pre_action_gate   # synchronous, on every action; not polled
       action_on_breach: "trigger AT-006 (immediate_halt_security_alert)"
 
   per_digital_twin:
     - metric: fhir_sync_status
-      source: "/integrations/fhir-r4-client.py validation output"
+      source: "/integrations/fhir_r4_client.py validation output"
       check_frequency_ms: 30000
       consecutive_failures_before_halt: 2
       action_on_breach: "trigger AT-003 (suspend_twin_updates)"
 
     - metric: model_drift_psi
-      source: "/digital-twins/drift-detection.py"
+      source: "/digital_twins/drift_detection.py"
       check_frequency_hours: 1
       action_on_breach: "trigger AT-004 (suspend_twin_inference)"
 
   per_iot_stream:
     - metric: physiological_plausibility
-      source: "/integrations/iot-validator.py"
+      source: "/integrations/iot_validator.py"
       check_frequency_ms: 1000
       action_on_breach: "trigger AT-005 (quarantine_stream_halt_dependent_agents)"
 

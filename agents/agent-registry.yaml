@@ -25,7 +25,8 @@ registration_requirements:
     - deployment_date
     - data_classification       # PHI / PII / Operational / Public
     - ehr_integrations
-    - scope_boundaries
+    - scope_boundaries          # Human-readable summary
+    - permissions               # Machine-enforced by AT-006 (deny by default)
     - confidence_threshold_ref  # Pointer to /agents/confidence-threshold.yaml
     - watchdog_enabled
     - circuit_breaker_ref       # Pointer to /agents/circuit-breaker.yaml
@@ -43,6 +44,12 @@ registration_requirements:
     - scheduling_optimization
     - revenue_cycle_automation
     - clinical_documentation_assistant
+
+  permissions_format: |
+    Each action is "<capability>:<target>", e.g. "fhir.read:Observation".
+    Patterns may use * wildcards. Anything not in allowed_actions is denied.
+    prohibited_actions wins over allowed_actions and documents the explicit
+    red lines. Every agent action must pass integrations/scope_guard.py first.
 
 ---
 
@@ -65,6 +72,18 @@ registered_agents:
       - "Write sepsis alert to Epic Best Practice Advisory (BPA)"
       - "Notify on-call clinician via PagerDuty"
       - "PROHIBITED: Write orders, modify medications, alter care plans"
+    permissions:
+      allowed_actions:
+        - "fhir.read:Patient"
+        - "fhir.read:Observation"          # vitals, labs
+        - "fhir.read:DiagnosticReport"     # labs
+        - "fhir.read:DocumentReference"    # nursing notes
+        - "ehr.alert:create"               # sepsis advisory
+        - "notify.pagerduty:send"
+      prohibited_actions:
+        - "fhir.write:*Request"            # orders: ServiceRequest, MedicationRequest
+        - "fhir.write:Medication*"
+        - "fhir.write:CarePlan"
     confidence_threshold_ref: "/agents/confidence-threshold.yaml#sepsis-sentinel"
     watchdog_enabled: true
     circuit_breaker_ref: "/agents/circuit-breaker.yaml#agt-001"
@@ -90,6 +109,19 @@ registered_agents:
       - "Submit prior auth requests to payer APIs"
       - "Update Epic work queue with PA status"
       - "PROHIBITED: Approve or deny clinical requests autonomously"
+    permissions:
+      allowed_actions:
+        - "fhir.read:Patient"
+        - "fhir.read:DocumentReference"    # clinical notes
+        - "fhir.read:Condition"            # diagnoses
+        - "fhir.read:Procedure"            # procedure codes
+        - "fhir.read:Coverage"
+        - "payer.prior_auth:submit"
+        - "ehr.work_queue:update_status"
+      prohibited_actions:
+        - "payer.prior_auth:approve"
+        - "payer.prior_auth:deny"
+        - "fhir.write:*"
     confidence_threshold_ref: "/agents/confidence-threshold.yaml#priorauth-fasttrack"
     watchdog_enabled: true
     circuit_breaker_ref: "/agents/circuit-breaker.yaml#agt-002"
@@ -115,6 +147,18 @@ registered_agents:
       - "Generate draft SOAP note for clinician review"
       - "Suggest ICD-10 and CPT codes"
       - "PROHIBITED: Submit finalized notes without clinician attestation"
+    permissions:
+      allowed_actions:
+        - "fhir.read:Patient"
+        - "fhir.read:Encounter"
+        - "fhir.read:DocumentReference"    # encounter notes
+        - "ehr.transcription:read"
+        - "ehr.note:create_draft"
+        - "coding.suggest:icd10"
+        - "coding.suggest:cpt"
+      prohibited_actions:
+        - "ehr.note:finalize"
+        - "ehr.note:sign"
     confidence_threshold_ref: "/agents/confidence-threshold.yaml#clindoc-assist"
     watchdog_enabled: true
     circuit_breaker_ref: "/agents/circuit-breaker.yaml#agt-003"

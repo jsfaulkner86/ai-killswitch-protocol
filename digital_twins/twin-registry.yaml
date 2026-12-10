@@ -20,9 +20,9 @@ registration_requirements:
     - fhir_resource_types        # List of FHIR R4 resources consumed
     - data_classification
     - simulation_engine
-    - drift_detection_ref        # Pointer to /digital-twins/drift-detection.py
-    - fhir_sync_validation_ref   # Pointer to /digital-twins/fhir-sync-validation.yaml
-    - sim_guard_ref              # Pointer to /digital-twins/sim-guard.yaml
+    - drift_detection_ref        # Pointer to /digital_twins/drift_detection.py
+    - fhir_sync_validation_ref   # Pointer to /digital_twins/fhir-sync-validation.yaml
+    - sim_guard_ref              # Pointer to /digital_twins/sim-guard.yaml
     - owning_team
     - clinical_liaison
 
@@ -53,9 +53,9 @@ registered_twins:
       - Procedure
       - DeviceMetric
     simulation_engine: "MATLAB Simulink R2025b"
-    drift_detection_ref: "/digital-twins/drift-detection.py#twn-001"
-    fhir_sync_validation_ref: "/digital-twins/fhir-sync-validation.yaml#twn-001"
-    sim_guard_ref: "/digital-twins/sim-guard.yaml#twn-001"
+    drift_detection_ref: "/digital_twins/drift_detection.py#twn-001"
+    fhir_sync_validation_ref: "/digital_twins/fhir-sync-validation.yaml#twn-001"
+    sim_guard_ref: "/digital_twins/sim-guard.yaml#twn-001"
     owning_team: "Clinical AI — Critical Care"
     clinical_liaison:
       name: "[ICU Medical Director Name]"
@@ -76,9 +76,9 @@ registered_twins:
       - Location
       - Slot
     simulation_engine: "AnyLogic 8.9"
-    drift_detection_ref: "/digital-twins/drift-detection.py#twn-002"
-    fhir_sync_validation_ref: "/digital-twins/fhir-sync-validation.yaml#twn-002"
-    sim_guard_ref: "/digital-twins/sim-guard.yaml#twn-002"
+    drift_detection_ref: "/digital_twins/drift_detection.py#twn-002"
+    fhir_sync_validation_ref: "/digital_twins/fhir-sync-validation.yaml#twn-002"
+    sim_guard_ref: "/digital_twins/sim-guard.yaml#twn-002"
     owning_team: "Operational AI — Patient Flow"
     clinical_liaison:
       name: "[ED Medical Director Name]"
@@ -99,9 +99,9 @@ registered_twins:
       - Slot
       - Schedule
     simulation_engine: "AnyLogic 8.9"
-    drift_detection_ref: "/digital-twins/drift-detection.py#twn-003"
-    fhir_sync_validation_ref: "/digital-twins/fhir-sync-validation.yaml#twn-003"
-    sim_guard_ref: "/digital-twins/sim-guard.yaml#twn-003"
+    drift_detection_ref: "/digital_twins/drift_detection.py#twn-003"
+    fhir_sync_validation_ref: "/digital_twins/fhir-sync-validation.yaml#twn-003"
+    sim_guard_ref: "/digital_twins/sim-guard.yaml#twn-003"
     owning_team: "Operational AI — Capacity Management"
     clinical_liaison:
       name: "[CNO Name]"

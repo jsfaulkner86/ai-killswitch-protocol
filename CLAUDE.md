@@ -10,7 +10,7 @@ The **AI Kill Switch Protocol (AKSP)** is a governance and implementation framew
 
 This repo contains:
 - **Protocol specs** (`protocol/`) — YAML and Markdown defining kill switch policies, escalation tiers, override procedures, and reinstatement checklists
-- **Python modules** (`integrations/`, `digital-twins/`) — Runnable implementations of IoT validation, FHIR sync, alert dispatch, and drift detection
+- **Python modules** (`integrations/`, `digital_twins/`) — Runnable implementations of IoT validation, FHIR sync, alert dispatch, and drift detection
 - **Governance docs** (`governance/`) — Audit log schema, roles/permissions, data retention, incident response
 - **Tests** (`tests/`) — pytest suite covering drift detection and IoT validation
 
@@ -23,9 +23,9 @@ Trigger Signal (IoT / FHIR / Agent Behavior)
     │
     ▼
 Kill Switch Evaluator
-    ├── integrations/iot-validator.py       ← plausibility gate
-    ├── digital-twins/drift-detection.py   ← PSI / KL divergence
-    └── integrations/fhir-r4-client.py     ← FHIR sync validation
+    ├── integrations/iot_validator.py       ← plausibility gate
+    ├── digital_twins/drift_detection.py   ← PSI / KL divergence
+    └── integrations/fhir_r4_client.py     ← FHIR sync validation
     │
     ▼
 Escalation Tier (protocol/escalation-tiers.md)
@@ -33,7 +33,7 @@ Escalation Tier (protocol/escalation-tiers.md)
     └── AT-005: quarantine_stream_halt_dependent_agents
     │
     ▼
-Alert Dispatcher (integrations/alert-dispatcher.py)
+Alert Dispatcher (integrations/alert_dispatcher.py)
     │
     ▼
 Governance Audit Log (governance/audit-log-schema.yaml)
@@ -63,13 +63,26 @@ Governance Audit Log (governance/audit-log-schema.yaml)
 
 ## Trigger IDs Quick Reference
 
-| Trigger | Action | Module |
-|---|---|---|
-| `AT-001` | Halt agent decision loop | `protocol/killswitch-policy.yaml` |
-| `AT-002` | Revoke tool permissions | `protocol/killswitch-policy.yaml` |
-| `AT-003` | Escalate to human reviewer | `protocol/escalation-tiers.md` |
-| `AT-004` | Suspend twin inference | `digital-twins/drift-detection.py` |
-| `AT-005` | Quarantine IoT stream + halt dependent agents | `integrations/iot-validator.py` |
+Source of truth: `protocol/killswitch-policy.yaml` (`trigger_conditions.automated_triggers`). Watchdog wiring: `agents/watchdog.yaml`. Manual triggers `MT-001`–`MT-004` are in the same policy file.
+
+| Trigger | Name | Action | Tier | Code | Status |
+|---|---|---|---|---|---|
+| `AT-001` | Confidence threshold breach | `immediate_halt` | 0 | — (threshold in `agents/confidence-threshold.yaml`) | Not implemented |
+| `AT-002` | Hallucination / clinical implausibility | `immediate_halt` | 0 | — | Not implemented |
+| `AT-003` | FHIR sync validation failure, consecutive cycles | `suspend_twin_updates` | 0 | `digital_twins/fhir_sync_monitor.py` (counter) + `fhir_r4_client.validate_sync` (per cycle) | Implemented: fires on 2 consecutive failed cycles per twin |
+| `AT-004` | Model drift (PSI or KL divergence) | `suspend_twin_inference` | 0 | `digital_twins/drift_detection.py` | Implemented |
+| `AT-005` | Physiologically impossible IoT values | `quarantine_stream_halt_dependent_agents` | 0 | `integrations/iot_validator.py` | Implemented: quarantines on the first impossible reading |
+| `AT-006` | Out-of-scope / unauthorized agent action | `immediate_halt_security_alert` | 0 | `integrations/scope_guard.py` (permissions in `agents/agent-registry.yaml`) | Implemented: deny-by-default pre-action gate. Enforced on EHR access by the `ehr-mcp` gateway (`AKSP_ENFORCEMENT=required`) |
+| `AT-007` | Latency SLA breach (>5000 ms, 3 consecutive) | `graceful_halt` | 1 | — | Not implemented |
+| `AT-008` | Runaway loop (>50 iterations) | `immediate_halt` | 0 | — | Not implemented |
+
+**Halt path (all triggers):** `integrations/halt.py` → `request_halt()`. Sequence: audit `KILL_SWITCH_TRIGGER` → adapter call (HTTP webhook to `ORCHESTRATION_HALT_URL`, 3 attempts) → audit `KILL_SWITCH_HALT` or `KILL_SWITCH_HALT_FAILED` → alert. A failed or unconfigured halt escalates the alert to Tier 2. If the audit store itself fails, the halt still executes and the alert escalates to Tier 2 (safety over bookkeeping).
+
+**AT-006 scope guard:** every agent action must call `scope_guard.authorize(agent_id, "capability:ResourceType")` before it runs. Deny by default; `prohibited_actions` wins over `allowed_actions`. A new agent needs a `permissions` block in the registry or every action it takes halts it. EHR reads are gated in `ehr-mcp` (`ehr_mcp/killswitch.py`), which maps each MCP tool to `fhir.read:<ResourceType>`; keep action names in this registry aligned with that mapping. Never put resource IDs, patient IDs or free text in the action string.
+
+**Audit store:** `integrations/audit_log.py`, append-only, hash-chained JSONL at `AUDIT_LOG_FILE_PATH`; every record is also emitted on logger `aksp.audit` for SIEM forwarding. Verify a file with `python -m integrations.audit_log <path>`.
+
+**Policy sync:** `tests/test_policy_sync.py` fails if code constants (AT-003 threshold, halt actions, tier SLAs, escalation tier) drift from `protocol/killswitch-policy.yaml`. Change the policy first, then the code.
 
 ---
 
@@ -77,7 +90,8 @@ Governance Audit Log (governance/audit-log-schema.yaml)
 
 ```bash
 make install     # install all dependencies
-make test        # run pytest suite
+make test        # run pytest suite (offline; sandbox tests excluded)
+make sandbox     # opt-in integration tests vs public SMART/FHIR sandboxes (network)
 make lint        # ruff check
 make format      # black format
 make validate    # run IoT validator example
@@ -86,10 +100,24 @@ make drift       # run drift detection example
 
 ---
 
+## Related Repos (Healthcare Agent Portfolio)
+
+Sibling repos that share this repo's standards (CI, issue forms, scrub check, CONTRIBUTING):
+
+- [`ehr-mcp`](https://github.com/jsfaulkner86/ehr-mcp) — FHIR R4 MCP server and shared EHR data layer
+- [`world-multi-agent-system-for-healthcare`](https://github.com/jsfaulkner86/world-multi-agent-system-for-healthcare) — multi-agent coordination
+- [`healthcare-compliance-guardrail`](https://github.com/jsfaulkner86/healthcare-compliance-guardrail)
+- [`clinical-triage-agent`](https://github.com/jsfaulkner86/clinical-triage-agent)
+- [`pph-risk-scoring-agent`](https://github.com/jsfaulkner86/pph-risk-scoring-agent)
+
+---
+
 ## Never Do
 
 - Do not log PHI fields (name, MRN, DOB, diagnosis) — use pseudonymized IDs only
 - Do not remove or alter the `_audit_log()` call sequence — audit must fire before halt
-- Do not change trigger IDs (`AT-001` through `AT-005`) without updating `protocol/killswitch-policy.yaml`
-- Do not add new plausibility rules to `iot-validator.py` without a matching test in `tests/test_iot_validator.py`
+- Do not change trigger IDs (`AT-001` through `AT-008`) without updating `protocol/killswitch-policy.yaml` first
+- Do not add new plausibility rules to `iot_validator.py` without a matching test in `tests/test_iot_validator.py`
+- Do not widen an agent's `permissions` in `agents/agent-registry.yaml` without a matching red-line test in `tests/test_scope_guard.py`
 - Do not mock the audit log in production — only mock in tests
+- Do not commit `.scrub-terms` or any client name — `tools/scrub_check.py` enforces this

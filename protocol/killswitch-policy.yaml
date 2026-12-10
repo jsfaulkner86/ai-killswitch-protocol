@@ -1,11 +1,18 @@
 # AI Kill Switch Protocol — Core Policy Definition
-# The Faulkner Group | Version 1.0.0 | 2026-04-06
+# The Faulkner Group | Version 1.2.0 | 2026-12-10
 # Compliance: HIPAA 45 CFR 164.312, FDA 21 CFR Part 11, ISO 13485:2016
 
 metadata:
   policy_id: AKSP-CORE-001
-  version: "1.0.0"
-  effective_date: "2026-04-06"
+  version: "1.2.0"
+  effective_date: "2026-12-10"
+  change_summary: |
+    1.2.0: AT-006 defined as a deny-by-default pre-action gate against
+    machine-readable permissions in agents/agent-registry.yaml. Security
+    triggers also notify the CSO.
+    1.1.0: AT-003 fires at 2 consecutive failed sync cycles (resolves ">2" vs "2"
+    conflict). AT-005 fires on the first impossible reading (no "sustained"
+    window). Added halt_execution and audit_store sections.
   owner: "The Faulkner Group"
   classification: "RESTRICTED — Clinical Safety Critical"
   review_cycle: "90 days"
@@ -72,23 +79,26 @@ trigger_conditions:
 
     - id: AT-003
       name: fhir_sync_failure
-      description: FHIR R4 data feed to digital twin fails validation for >2 consecutive cycles
-      threshold: 2
+      description: FHIR R4 data feed to digital twin fails validation for 2 consecutive cycles
+      threshold: 2   # consecutive failed cycles; enforced by digital_twins/fhir_sync_monitor.py
       action: suspend_twin_updates
       tier: 0
 
     - id: AT-004
       name: model_drift_exceeded
       description: Population Stability Index (PSI) or KL divergence exceeds defined bounds
-      threshold_source: "/digital-twins/drift-detection.py"
+      threshold_source: "/digital_twins/drift_detection.py"
       action: suspend_twin_inference
       tier: 0
 
     - id: AT-005
       name: iot_stream_anomaly
       description: IoT/wearable data stream produces physiologically impossible values
+      evaluation: per_reading   # No "sustained" window: an impossible value is a sensor
+                                # fault, and agents must not act on it while we wait.
+                                # False quarantines are cleared via reinstatement-checklist.md.
       examples:
-        - "HR > 300 bpm sustained"
+        - "HR > 300 bpm"
         - "SpO2 < 0% or > 100%"
         - "Temperature > 115°F"
       action: quarantine_stream_halt_dependent_agents
@@ -99,6 +109,22 @@ trigger_conditions:
       description: Agent attempts action outside its defined scope or permission boundary
       action: immediate_halt_security_alert
       tier: 0
+      evaluation: pre_action_gate        # checked before the action runs; a denied action never executes
+      default: deny                      # anything not explicitly allowed is out of scope
+      scope_source: agents/agent-registry.yaml   # registered_agents[].permissions
+      precedence: prohibited_over_allowed
+      fires_on:
+        - action_not_in_allowed_actions
+        - action_in_prohibited_actions
+        - unregistered_agent
+        - agent_not_active               # registry status other than ACTIVE
+        - malformed_action_request
+      halted_agent_retry:
+        description: A halted agent that still attempts actions means the halt did not take effect.
+        action: deny_reissue_halt_and_escalate
+        escalate_alerts_to_tier: 2
+        once_per_halt: true              # later attempts are denied and audited only
+      audit_allowed_actions: false       # allowed actions go to the SIEM log stream, not the hash-chained audit store
 
     - id: AT-007
       name: latency_sla_breach
@@ -151,6 +177,37 @@ halt_sla:
 
 ---
 
+halt_execution:
+  description: |
+    How a fired trigger becomes an actual halt. Order is fixed: audit the
+    trigger, execute the halt, audit the outcome, then alert.
+  adapter: pluggable              # integrations/halt.py HaltAdapter
+  default_adapter: http_webhook   # POST HaltRequest JSON to ORCHESTRATION_HALT_URL (https only)
+  planned_adapters: [redis_pubsub, in_process_callback]
+  retries: 3                      # short backoff; total must fit the tier's halt_sla
+  on_halt_failure:
+    audit_event: KILL_SWITCH_HALT_FAILED
+    escalate_alerts_to_tier: 2    # human action required
+  when_unconfigured: treat_as_failed_halt   # never silent
+  on_audit_store_failure: halt_anyway_and_escalate_to_tier_2   # safety outranks the record
+
+---
+
+audit_store:
+  description: |
+    Tamper-evident, append-only record of every kill switch event
+    (governance/audit-log-schema.yaml).
+  implementation: integrations/audit_log.py
+  format: jsonl_hash_chained      # each record carries the SHA-256 of the previous record
+  location_env: AUDIT_LOG_FILE_PATH
+  durability: fsync_per_event
+  siem_forwarding: "aksp.audit logger, one JSON line per event, shipped by the client's log pipeline"
+  production_storage: "WORM (S3 Object Lock, Azure Immutable Blob or equivalent)"
+  verification: "python -m integrations.audit_log <path>  (reports first altered record)"
+  planned_backends: [postgres]
+
+---
+
 data_handling_on_halt:
   in_flight_transactions:
     action: "rollback_or_complete_then_halt"
@@ -174,6 +231,14 @@ notification_requirements:
       sla_min: 5
     - notify: "security_siem"
       method: "syslog"
+      sla_sec: 30
+  on_security_trigger:                  # AT-006 (action immediate_halt_security_alert)
+    - notify: "cso"
+      method: "sms + email"
+      sla_min: 5
+    - notify: "security_siem"
+      method: "syslog"
+      category: "security"
       sla_sec: 30
   on_tier_2_or_higher:
     - notify: "cio"

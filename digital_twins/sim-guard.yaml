@@ -25,7 +25,7 @@ global_sim_guard_rules:
 
   output_plausibility:
     check_enabled: true
-    plausibility_rules_ref: "/integrations/iot-validator.py#plausibility_rules"
+    plausibility_rules_ref: "/integrations/iot_validator.py#plausibility_rules"
     action_on_implausible_output: "quarantine_output_halt_simulation"
 
   feedback_loop_detection:

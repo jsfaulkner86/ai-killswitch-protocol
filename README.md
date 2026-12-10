@@ -17,12 +17,17 @@
 
 <br />
 
+[![CI](https://github.com/jsfaulkner86/ai-killswitch-protocol/actions/workflows/ci.yml/badge.svg)](https://github.com/jsfaulkner86/ai-killswitch-protocol/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![HIPAA](https://img.shields.io/badge/HIPAA-45%20CFR%20164-blue.svg)](./docs/compliance-mapping.md)
 [![FDA 21 CFR Part 11](https://img.shields.io/badge/FDA-21%20CFR%20Part%2011-red.svg)](./docs/compliance-mapping.md)
 [![ISO 13485](https://img.shields.io/badge/ISO-13485%3A2016-orange.svg)](./docs/compliance-mapping.md)
 [![Version](https://img.shields.io/badge/version-1.0.0-purple.svg)](./CHANGELOG.md)
 [![Status](https://img.shields.io/badge/status-active-brightgreen.svg)](#)
+
+<br />
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/jsfaulkner86/ai-killswitch-protocol?quickstart=1)
 
 <br />
 
@@ -88,17 +93,17 @@ ai-killswitch-protocol/
 │   ├── circuit-breaker.yaml
 │   └── confidence-threshold.yaml
 │
-├── digital-twins/               ← Twin registry, drift detection, FHIR sync validation, sim guard
+├── digital_twins/               ← Twin registry, drift detection, FHIR sync validation, sim guard
 │   ├── twin-registry.yaml
-│   ├── drift-detection.py
+│   ├── drift_detection.py
 │   ├── fhir-sync-validation.yaml
 │   └── sim-guard.yaml
 │
 ├── integrations/                ← Epic webhook, FHIR R4 client, IoT validator, alert dispatcher
 │   ├── epic-webhook.yaml
-│   ├── fhir-r4-client.py
-│   ├── iot-validator.py
-│   └── alert-dispatcher.py
+│   ├── fhir_r4_client.py
+│   ├── iot_validator.py
+│   └── alert_dispatcher.py
 │
 ├── governance/                  ← Audit log schema, RBAC, incident response, data retention
 │   ├── audit-log-schema.yaml
@@ -111,10 +116,13 @@ ai-killswitch-protocol/
 │   ├── threat-taxonomy.md
 │   └── compliance-mapping.md
 │
-└── tests/                       ← Unit tests and shared fixtures
-    ├── conftest.py
-    ├── test_drift_detection.py
-    └── test_iot_validator.py
+├── tests/                       ← Unit tests and shared fixtures
+│   ├── conftest.py
+│   ├── test_drift_detection.py
+│   └── test_iot_validator.py
+│
+└── tools/                       ← Repo hygiene: client-term scrub check (shared across TFG repos)
+    └── scrub_check.py
 ```
 
 ---
@@ -193,9 +201,19 @@ epic_connection:
 
 **4. Run tests**
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
-pytest tests/ -v
+make install
+make test
 ```
+
+No devices, EHR or credentials are needed: every test uses synthetic data.
+
+`make sandbox` runs opt-in integration tests against public servers: SMART Backend Services auth against the [SMART Health IT reference server](https://bulk-data.smarthealthit.org) and FHIR reads against [HAPI FHIR R4](https://hapi.fhir.org/baseR4). Each run registers a throwaway key, so no secrets are needed.
+
+---
+
+## Contributing and security
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Use synthetic data only. Report security problems privately as described in [SECURITY.md](SECURITY.md). Changes are recorded in the [CHANGELOG](CHANGELOG.md).
 
 ---
 

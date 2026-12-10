@@ -1,4 +1,4 @@
-.PHONY: install test lint format validate drift clean help
+.PHONY: install test sandbox lint format format-check validate drift clean help
 
 PYTHON := python3
 PIP    := pip
@@ -10,23 +10,26 @@ install:  ## Install all dependencies
 	$(PIP) install -r requirements.txt
 	$(PIP) install -r requirements-dev.txt
 
+sandbox:  ## Run opt-in integration tests against public SMART/FHIR sandboxes (network)
+	pytest tests/sandbox -m sandbox -v --tb=short
+
 lint:  ## Run ruff linter
-	ruff check integrations/ digital-twins/ tests/
+	ruff check integrations/ digital_twins/ tests/
 
 format:  ## Run black formatter
-	black integrations/ digital-twins/ tests/
+	black integrations/ digital_twins/ tests/
 
 format-check:  ## Check formatting without modifying files
-	black --check integrations/ digital-twins/ tests/
+	black --check integrations/ digital_twins/ tests/
 
 test:  ## Run full pytest suite
 	pytest tests/ -v --tb=short
 
 validate:  ## Run IoT validator example
-	$(PYTHON) integrations/iot-validator.py
+	$(PYTHON) -m integrations.iot_validator
 
 drift:  ## Run drift detection example
-	$(PYTHON) digital-twins/drift-detection.py
+	$(PYTHON) -m digital_twins.drift_detection
 
 clean:  ## Remove __pycache__ and .pytest_cache
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true

@@ -73,7 +73,7 @@ Please include the following in your report:
 [One-paragraph description of the vulnerability]
 
 ### Affected Component
-[ ] agents/          [ ] digital-twins/    [ ] governance/
+[ ] agents/          [ ] digital_twins/    [ ] governance/
 [ ] protocol/        [ ] integrations/     [ ] core config / secrets handling
 
 ### Severity Estimate

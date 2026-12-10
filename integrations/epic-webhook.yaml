@@ -14,17 +14,19 @@ metadata:
 epic_connection:
   vendor: "Epic Systems Corporation"
   api_standard: "FHIR R4"
-  base_url: "${EPIC_FHIR_BASE_URL}"          # Injected at runtime — never hardcoded
-  auth_method: "OAuth 2.0 SMART on FHIR"
-  client_id: "${EPIC_CLIENT_ID}"
-  client_secret_ref: "vault://aksp/epic/client-secret"  # HashiCorp Vault reference
-  token_endpoint: "${EPIC_TOKEN_ENDPOINT}"
-  scopes:
-    - "patient/*.read"
-    - "observation.read"
-    - "encounter.read"
-    - "condition.read"
-    - "medicationadministration.read"
+  base_url: "${FHIR_BASE_URL}"               # Injected at runtime — never hardcoded
+  auth_method: "SMART Backend Services (OAuth 2.0 client_credentials + private_key_jwt)"
+  client_id: "${SMART_CLIENT_ID}"
+  client_assertion_alg: "RS384"              # Signed JWT; no client secret
+  private_key_ref: "vault://aksp/epic/smart-private-key"  # HashiCorp Vault reference
+  public_key_registration: "Public key or JWKS URL registered on the Epic backend app"
+  token_endpoint: "${SMART_TOKEN_URL}"
+  scopes:                                   # Backend services use system/ scopes
+    - "system/Patient.read"
+    - "system/Observation.read"
+    - "system/Encounter.read"
+    - "system/Condition.read"
+    - "system/MedicationAdministration.read"
   tls_version: "TLS 1.3"
   certificate_pinning: true
 
@@ -62,13 +64,13 @@ webhook_subscriptions:
 kill_switch_integration:
   on_halt_event:
     action: "graceful_disconnect_notify_epic"
-    epic_notification_endpoint: "${EPIC_FHIR_BASE_URL}/Subscription/$notify"
+    epic_notification_endpoint: "${FHIR_BASE_URL}/Subscription/$notify"
     notification_payload:
       status: "off"
       reason: "AKSP Kill Switch Event — see audit log"
   reconnect_on_reinstatement: true
   reconnect_validation_required: true
-  reconnect_validation_ref: "/digital-twins/fhir-sync-validation.yaml"
+  reconnect_validation_ref: "/digital_twins/fhir-sync-validation.yaml"
 
 ---
 

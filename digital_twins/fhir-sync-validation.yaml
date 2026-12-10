@@ -39,7 +39,7 @@ global_validation_rules:
   - rule_id: FSV-004
     name: "Observation Value Range Plausibility"
     description: "Numeric observation values must fall within physiologically plausible ranges"
-    plausibility_rules_ref: "/integrations/iot-validator.py#plausibility_rules"
+    plausibility_rules_ref: "/integrations/iot_validator.py#plausibility_rules"
     action_on_failure: "log_warning_then_halt"
     consecutive_failures_before_halt: 2
 

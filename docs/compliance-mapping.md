@@ -46,7 +46,7 @@
 
 | Requirement | AKSP Implementation |
 |---|---|
-| FHIR R4 Interoperability | `/integrations/fhir-r4-client.py` + `/digital-twins/fhir-sync-validation.yaml` |
+| FHIR R4 Interoperability | `/integrations/fhir_r4_client.py` + `/digital_twins/fhir-sync-validation.yaml` |
 | Information Blocking Prohibition | EHR graceful disconnect preserves data access; no blocking on halt |
 | Audit Log Availability | All AKSP audit events available to authorized parties per RBAC |
 

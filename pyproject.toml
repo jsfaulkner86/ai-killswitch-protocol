@@ -1,6 +1,6 @@
 [build-system]
 requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-killswitch-protocol"
@@ -39,8 +39,12 @@ classifiers = [
 dependencies = [
   "numpy>=1.26.0",
   "httpx>=0.27.0",
+  "requests>=2.31.0",
+  "PyJWT>=2.8.0",
+  "cryptography>=42.0.0",
   "pydantic>=2.6.0",
   "python-dotenv>=1.0.0",
+  "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -50,6 +54,7 @@ dev = [
   "pytest-mock>=3.12.0",
   "ruff>=0.4.0",
   "black>=24.0.0",
+  "pyyaml>=6.0",
 ]
 
 [project.urls]
@@ -94,11 +99,15 @@ target-version = ["py311"]
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-testpaths = ["tests"]
+testpaths = ["tests", "tools"]
+pythonpath = ["."]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = "-v --tb=short"
+addopts = "-v --tb=short -m 'not sandbox'"
+markers = [
+  "sandbox: calls public FHIR/SMART test servers; opt in with `pytest -m sandbox` (make sandbox)",
+]
 
 # ---------------------------------------------------------------------------
 # mypy

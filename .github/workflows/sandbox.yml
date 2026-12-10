@@ -1,0 +1,34 @@
+name: Sandbox integration
+
+# ------------------------------------------------------------------------------
+# Opt-in integration tests against public test servers:
+#   - SMART Health IT reference server: SMART Backend Services auth (JWT, RS384)
+#   - HAPI FHIR public R4: FHIR read/search and kill-switch checks on real payloads
+# No secrets: each run generates and registers a throwaway key.
+# Separate from CI so a public sandbox outage never blocks a merge.
+# ------------------------------------------------------------------------------
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 14 * * 1"   # Mondays, 14:17 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    name: Sandbox tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+      - name: Run sandbox tests
+        run: pytest tests/sandbox -m sandbox -v --tb=short
