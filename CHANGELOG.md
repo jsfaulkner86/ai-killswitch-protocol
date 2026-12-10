@@ -15,6 +15,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Fail closed: unregistered agents, non-ACTIVE agents, malformed requests and agents with no permissions are denied and halted. An unreadable registry denies every action.
 - A halted agent that keeps acting re-issues the halt once and escalates to Tier 2.
 - Security alerts also go to the CSO (SMS + email) and to the SIEM under a `security` category.
+- Enforcement point: the `ehr-mcp` gateway calls the scope guard on every tool call before any FHIR request (`AKSP_ENFORCEMENT=required`, `AKSP_AGENT_ID` set per deployment).
 
 ### Added — halt execution and audit store (policy v1.1.0)
 - **Policy v1.1.0:** AT-003 fires on 2 consecutive failed FHIR sync cycles (conflict resolved). AT-005 is evaluated per reading and quarantines on the first impossible value ("sustained" removed). New `halt_execution` and `audit_store` sections.
