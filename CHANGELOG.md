@@ -9,6 +9,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — documentation
+- `docs/use-cases.md`: 16 industry use cases for reviewers, each with trigger, behaviour, notifications, evidence and implementation status (implemented, partial or specified).
+
 ### Added — AT-006 unauthorized agent action (policy v1.2.0)
 - **Scope guard** (`integrations/scope_guard.py`): a deny-by-default gate every agent action passes before it runs. A denied action never executes; it fires AT-006 (audit, immediate halt of the agent, security alert).
 - **Machine-readable permissions** for agt-001 to agt-003 in `agents/agent-registry.yaml`, translated from each agent's written scope, with its PROHIBITED red lines as explicit deny rules.

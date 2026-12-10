@@ -63,6 +63,12 @@ Most AI governance frameworks tell you *what* to do. AKSP tells your system *exa
 
 ---
 
+## Use Cases
+
+**[Use cases →](./docs/use-cases.md)**: 16 clinical and operational scenarios, from remote postpartum blood pressure monitoring to an agent attempting to place an order. Each one shows the trigger that fires, what AKSP does, who is notified, the evidence it leaves, and whether it is implemented, partial or specified only.
+
+---
+
 ## Escalation Tiers
 
 | Tier | Name | Trigger | SLA | Authority |
