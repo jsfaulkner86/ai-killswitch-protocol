@@ -21,8 +21,8 @@
 | Regulation | Requirement | AKSP Implementation |
 |---|---|---|
 | § 11.10(a) | Validation | Testing suite `/tests/` + monthly drill requirements |
-| § 11.10(b) | Accurate Copies | WORM storage with SHA-256 hash per event |
-| § 11.10(c) | Record Protection | Tamper-evident chain hash + WORM-compliant storage |
+| § 11.10(b) | Accurate Copies | SHA-256 hash-chained audit records, each also forwarded to the SIEM; WORM storage required in production (deployment-provided) |
+| § 11.10(c) | Record Protection | Tamper-evident chain hash (implemented); WORM storage required in production (deployment-provided) |
 | § 11.10(d) | Limiting Access | RBAC in `/governance/roles-and-permissions.yaml` |
 | § 11.10(e) | Audit Trails | Immutable audit log — all events, all actors |
 | § 11.10(i) | Authority Checks | Dual authorization required for Tier 2/3 events |
@@ -34,7 +34,7 @@
 
 | Section | Requirement | AKSP Implementation |
 |---|---|---|
-| 4.2.4 | Control of Records | Retention policy + WORM storage |
+| 4.2.4 | Control of Records | Retention policy; WORM storage required in production (deployment-provided) |
 | 5.6 | Management Review | Quarterly kill switch test review cycle |
 | 7.1 | Planning | Watchdog service definition + confidence thresholds |
 | 8.2.2 | Internal Audit | Monthly drill documentation requirement |

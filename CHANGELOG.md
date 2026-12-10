@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added — documentation
+- README and `docs/compliance-mapping.md` no longer present WORM storage as built in: the repo provides a tamper-evident hash chain, and WORM storage is a production deployment requirement.
 - `docs/use-cases.md`: 16 industry use cases for reviewers, each with trigger, behaviour, notifications, evidence and implementation status (implemented, partial or specified).
 
 ### Added — AT-006 unauthorized agent action (policy v1.2.0)

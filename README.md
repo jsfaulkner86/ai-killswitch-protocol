@@ -56,7 +56,7 @@ Anomaly Detected  →  Watchdog Fires  →  Agent Halted (<500ms)  →  Audit Lo
 Most AI governance frameworks tell you *what* to do. AKSP tells your system *exactly what to execute* — with SLAs, role-based authority, immutable audit trails, and a tested path back to operation.
 
 - ⚡ **Tier 0 auto-halt in ≤500ms** — no human required
-- 🔒 **Immutable audit logs** — SHA-256 chain hash, WORM-compliant storage
+- 🔒 **Tamper-evident audit logs**: append-only and SHA-256 hash-chained, so any edit, deletion or reordering is detectable. Production deployments must also ship records to write-once (WORM) storage, which the deployment provides
 - 🏥 **EHR-native** — Epic FHIR R4 webhooks, graceful disconnect on halt
 - 👩‍⚕️ **Clinician-first** — Override authority flows from bedside to boardroom
 - 📋 **Regulation-ready** — HIPAA, FDA 21 CFR Part 11, ISO 13485, ONC HTI-1
