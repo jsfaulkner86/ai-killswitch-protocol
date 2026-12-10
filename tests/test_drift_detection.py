@@ -156,6 +156,20 @@ class TestDriftAuditOrdering:
         assert types.index("DRIFT_CHECK") < types.index("KILL_SWITCH_TRIGGER")
         assert events[types.index("KILL_SWITCH_TRIGGER")]["audit_event_id"] == result.audit_event_id
 
+    def test_audit_trail_ordering_and_suspend_request(self, killswitch):
+        evaluate_drift("twn-test", baseline(), severe_drift())
+        types = killswitch.audit_types()
+        assert types.index("DRIFT_CHECK") < types.index("KILL_SWITCH_TRIGGER")
+        assert types.index("KILL_SWITCH_TRIGGER") < types.index("KILL_SWITCH_HALT")
+        sent = killswitch.adapter.requests
+        assert len(sent) == 1
+        assert sent[0].action == "suspend_twin_inference"
+        assert (sent[0].target_type, sent[0].target_id) == ("twin", "twn-test")
+
+    def test_no_drift_sends_no_halt(self, killswitch):
+        evaluate_drift("twn-test", baseline(), no_drift())
+        assert killswitch.adapter.requests == []
+
 
 class TestWarningBand:
     def test_moderate_shift_warns_without_halting(self, warning_distributions):

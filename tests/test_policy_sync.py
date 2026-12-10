@@ -1,0 +1,76 @@
+"""
+AI Kill Switch Protocol — Policy/code sync tests
+
+protocol/killswitch-policy.yaml is the source of truth. These tests fail if
+the code and the policy disagree, so spec drift can't recur silently.
+"""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from digital_twins import fhir_sync_monitor
+from digital_twins.drift_detection import evaluate_drift
+from integrations import halt
+from integrations.iot_validator import validate_reading
+
+POLICY_PATH = Path(__file__).resolve().parents[1] / "protocol" / "killswitch-policy.yaml"
+
+
+@pytest.fixture(scope="module")
+def policy() -> dict:
+    merged: dict = {}
+    for doc in yaml.safe_load_all(POLICY_PATH.read_text()):
+        if doc:
+            merged.update(doc)
+    return merged
+
+
+@pytest.fixture(scope="module")
+def triggers(policy) -> dict:
+    return {t["id"]: t for t in policy["trigger_conditions"]["automated_triggers"]}
+
+
+def test_at003_threshold_matches_policy(triggers):
+    assert fhir_sync_monitor.AT003_CONSECUTIVE_FAILURES == triggers["AT-003"]["threshold"]
+    assert fhir_sync_monitor.ACTION == triggers["AT-003"]["action"]
+
+
+def test_at004_halt_action_matches_policy(triggers, killswitch):
+    rng = np.random.default_rng(0)
+    evaluate_drift("twn-001", rng.normal(0.5, 0.1, 500), rng.normal(5.0, 0.1, 500))
+    sent = killswitch.adapter.requests[0]
+    assert sent.trigger_id == "AT-004"
+    assert sent.action == triggers["AT-004"]["action"]
+    assert sent.tier == triggers["AT-004"]["tier"]
+
+
+def test_at005_halt_action_matches_policy(triggers, killswitch):
+    validate_reading("stream-001", "monitor", {"heart_rate_bpm": 350})
+    sent = killswitch.adapter.requests[0]
+    assert sent.trigger_id == "AT-005"
+    assert sent.action == triggers["AT-005"]["action"]
+    assert sent.tier == triggers["AT-005"]["tier"]
+
+
+def test_at005_is_per_reading_in_policy(triggers):
+    assert triggers["AT-005"]["evaluation"] == "per_reading"
+    assert not any("sustained" in e for e in triggers["AT-005"].get("examples", []))
+
+
+def test_halt_sla_matches_policy(policy):
+    sla = policy["halt_sla"]
+    assert halt.HALT_SLA_MS[0] == sla["tier_0_auto_halt_ms"]
+    assert halt.HALT_SLA_MS[1] == sla["tier_1_clinician_halt_ms"]
+    assert halt.HALT_SLA_MS[2] == sla["tier_2_cmio_halt_ms"]
+    assert halt.HALT_SLA_MS[3] == sla["tier_3_full_shutdown_min"] * 60 * 1000
+
+
+def test_halt_failure_escalation_matches_policy(policy):
+    execution = policy["halt_execution"]
+    assert (
+        halt.ESCALATION_TIER_ON_FAILURE == execution["on_halt_failure"]["escalate_alerts_to_tier"]
+    )
+    assert execution["when_unconfigured"] == "treat_as_failed_halt"

@@ -71,5 +71,5 @@ class TestKillSwitchOnRealPayloads:
             for r in heart_rate_observations
             if "id" not in r or ("valueQuantity" not in r and "valueString" not in r)
         ]
-        assert result["trigger_at003"] is bool(bad)
+        assert result["cycle_failed"] is bool(bad)
         assert result["valid"] is (not bad)

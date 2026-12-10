@@ -218,14 +218,14 @@ class TestReadAndSearch:
 
 
 class TestValidateSync:
-    def test_invalid_resources_flag_at003(self):
+    def test_invalid_resources_fail_the_cycle(self):
         out = fc.validate_sync("Observation", [{"resourceType": "Patient"}])
         assert out["valid"] is False
-        assert out["trigger_at003"] is True
+        assert out["cycle_failed"] is True
 
     def test_valid_observation_passes(self):
         out = fc.validate_sync(
             "Observation",
             [{"resourceType": "Observation", "id": "o1", "valueQuantity": {"value": 1}}],
         )
-        assert out == {"valid": True, "violations": [], "trigger_at003": False}
+        assert out == {"valid": True, "violations": [], "cycle_failed": False}

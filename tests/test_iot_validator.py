@@ -112,3 +112,23 @@ class TestAuditOrdering:
             validate_reading("stream-001", "bedside_monitor", valid_reading)
         types = [json.loads(r.getMessage())["event_type"] for r in caplog.records]
         assert "KILL_SWITCH_TRIGGER" not in types
+
+    def test_audit_trail_ordering_and_quarantine_request(self, killswitch):
+        validate_reading("stream-001", "bedside_monitor", {"heart_rate_bpm": 350})
+        types = killswitch.audit_types()
+        assert types.index("IOT_VALIDATION") < types.index("KILL_SWITCH_TRIGGER")
+        assert types.index("KILL_SWITCH_TRIGGER") < types.index("KILL_SWITCH_HALT")
+        sent = killswitch.adapter.requests
+        assert len(sent) == 1
+        assert sent[0].action == "quarantine_stream_halt_dependent_agents"
+        assert (sent[0].target_type, sent[0].target_id) == ("stream", "stream-001")
+
+    def test_first_impossible_reading_quarantines_immediately(self, killswitch):
+        result = validate_reading("stream-001", "bedside_monitor", {"heart_rate_bpm": 350})
+        assert result.trigger_fired is True
+        assert len(killswitch.adapter.requests) == 1
+
+    def test_valid_reading_sends_no_halt(self, valid_reading, killswitch):
+        validate_reading("stream-001", "bedside_monitor", valid_reading)
+        assert killswitch.adapter.requests == []
+        assert killswitch.audit_types() == ["IOT_VALIDATION"]

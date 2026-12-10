@@ -69,14 +69,18 @@ Source of truth: `protocol/killswitch-policy.yaml` (`trigger_conditions.automate
 |---|---|---|---|---|---|
 | `AT-001` | Confidence threshold breach | `immediate_halt` | 0 | — (threshold in `agents/confidence-threshold.yaml`) | Not implemented |
 | `AT-002` | Hallucination / clinical implausibility | `immediate_halt` | 0 | — | Not implemented |
-| `AT-003` | FHIR sync validation failure, consecutive cycles | `suspend_twin_updates` | 0 | `integrations/fhir_r4_client.py` (`validate_sync`) | Partial: fires on a single failed cycle; no consecutive-cycle counter |
-| `AT-004` | Model drift (PSI or KL divergence) | `suspend_twin_inference` | 0 | `digital_twins/drift_detection.py` | Implemented; halt call is a stub |
-| `AT-005` | Physiologically impossible IoT values | `quarantine_stream_halt_dependent_agents` | 0 | `integrations/iot_validator.py` | Implemented per reading; "sustained" not yet defined; halt call is a stub |
+| `AT-003` | FHIR sync validation failure, consecutive cycles | `suspend_twin_updates` | 0 | `digital_twins/fhir_sync_monitor.py` (counter) + `fhir_r4_client.validate_sync` (per cycle) | Implemented: fires on 2 consecutive failed cycles per twin |
+| `AT-004` | Model drift (PSI or KL divergence) | `suspend_twin_inference` | 0 | `digital_twins/drift_detection.py` | Implemented |
+| `AT-005` | Physiologically impossible IoT values | `quarantine_stream_halt_dependent_agents` | 0 | `integrations/iot_validator.py` | Implemented: quarantines on the first impossible reading |
 | `AT-006` | Out-of-scope / unauthorized agent action | `immediate_halt_security_alert` | 0 | — | Not implemented |
 | `AT-007` | Latency SLA breach (>5000 ms, 3 consecutive) | `graceful_halt` | 1 | — | Not implemented |
 | `AT-008` | Runaway loop (>50 iterations) | `immediate_halt` | 0 | — | Not implemented |
 
-**Open spec conflict, AT-003 threshold:** the policy says "fails validation for >2 consecutive cycles" with `threshold: 2`. `digital_twins/fhir-sync-validation.yaml` and the README say 2 consecutive failures. Resolve this in the policy file before implementing the counter.
+**Halt path (all triggers):** `integrations/halt.py` → `request_halt()`. Sequence: audit `KILL_SWITCH_TRIGGER` → adapter call (HTTP webhook to `ORCHESTRATION_HALT_URL`, 3 attempts) → audit `KILL_SWITCH_HALT` or `KILL_SWITCH_HALT_FAILED` → alert. A failed or unconfigured halt escalates the alert to Tier 2. If the audit store itself fails, the halt still executes and the alert escalates to Tier 2 (safety over bookkeeping).
+
+**Audit store:** `integrations/audit_log.py`, append-only, hash-chained JSONL at `AUDIT_LOG_FILE_PATH`; every record is also emitted on logger `aksp.audit` for SIEM forwarding. Verify a file with `python -m integrations.audit_log <path>`.
+
+**Policy sync:** `tests/test_policy_sync.py` fails if code constants (AT-003 threshold, halt actions, tier SLAs, escalation tier) drift from `protocol/killswitch-policy.yaml`. Change the policy first, then the code.
 
 ---
 

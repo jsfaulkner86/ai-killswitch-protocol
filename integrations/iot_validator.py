@@ -16,6 +16,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, UTC
 from typing import Any
 
+from integrations.audit_log import AuditEvent, audit
+from integrations.halt import HaltRequest, request_halt
+
 logger = logging.getLogger("aksp.iot_validator")
 
 # ---------------------------------------------------------------------------
@@ -115,18 +118,34 @@ def validate_reading(
 
 
 def _audit_log(result: ValidationResult) -> None:
+    """Record the validation in the tamper-evident audit log, then the module log."""
+    details = {
+        "stream_id": result.stream_id,
+        "device_type": result.device_type,
+        "valid": result.valid,
+        "violations": result.violations,
+        "unrecognized_metrics": result.unrecognized_metrics,
+        "trigger_fired": result.trigger_fired,
+    }
+    audit(
+        AuditEvent(
+            audit_event_id=result.audit_event_id,
+            event_type="IOT_VALIDATION",
+            timestamp=result.timestamp,
+            agent_or_twin_id=result.stream_id,
+            trigger_id=result.trigger_id if result.trigger_fired else None,
+            tier=0 if result.trigger_fired else None,
+            system_component="iot-validator",
+            details=details,
+        )
+    )
     logger.info(
         json.dumps(
             {
                 "audit_event_id": result.audit_event_id,
                 "event_type": "IOT_VALIDATION",
-                "stream_id": result.stream_id,
-                "device_type": result.device_type,
                 "timestamp": result.timestamp,
-                "valid": result.valid,
-                "violations": result.violations,
-                "unrecognized_metrics": result.unrecognized_metrics,
-                "trigger_fired": result.trigger_fired,
+                **details,
             }
         )
     )
@@ -159,8 +178,17 @@ def _fire_halt_trigger(result: ValidationResult) -> None:
             }
         )
     )
-    # TODO: call orchestration halt API
-    # requests.post(ORCHESTRATION_HALT_URL, json={"stream_id": result.stream_id, "trigger": "AT-005"})
+    request_halt(
+        HaltRequest(
+            trigger_id=result.trigger_id,
+            action="quarantine_stream_halt_dependent_agents",
+            target_type="stream",
+            target_id=result.stream_id,
+            tier=0,
+            reason="; ".join(result.violations),
+            source_audit_event_id=result.audit_event_id,
+        )
+    )
 
 
 # ---------------------------------------------------------------------------

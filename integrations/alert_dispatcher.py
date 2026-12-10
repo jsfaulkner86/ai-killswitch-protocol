@@ -18,6 +18,8 @@ from typing import Any
 
 import requests
 
+from integrations.audit_log import AuditEvent, audit
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("aksp.alert_dispatcher")
 
@@ -188,7 +190,25 @@ def _send_sms(recipient_role: str, phone: str, message: str) -> str:
     return _post("sms", recipient_role, SMS_API_ENDPOINT, {"to": phone, "message": message})
 
 
-def _audit_log(tier, agent_id, trigger_id, audit_event_id, ts, results) -> None:
+def _audit_log(
+    tier: int,
+    agent_id: str,
+    trigger_id: str,
+    audit_event_id: str,
+    ts: str,
+    results: dict[str, Any],
+) -> None:
+    audit(
+        AuditEvent(
+            event_type="ALERT_DISPATCHED",
+            timestamp=ts,
+            agent_or_twin_id=agent_id,
+            trigger_id=trigger_id,
+            tier=tier,
+            system_component="alert-dispatcher",
+            details={"source_audit_event_id": audit_event_id, "dispatch_results": results},
+        )
+    )
     logger.info(
         json.dumps(
             {

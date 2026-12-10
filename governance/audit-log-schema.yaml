@@ -28,6 +28,7 @@ base_event_schema:
       allowed_values:
         - KILL_SWITCH_TRIGGER
         - KILL_SWITCH_HALT
+        - KILL_SWITCH_HALT_FAILED
         - OVERRIDE_REQUESTED
         - OVERRIDE_APPROVED
         - OVERRIDE_DENIED
@@ -84,6 +85,10 @@ base_event_schema:
     storage: "WORM-compliant append-only store (S3 Object Lock, Azure Immutable Blob, or equivalent)"
     hash_algorithm: "SHA-256 per event"
     chain_hash: true    # Each event includes hash of previous event for tamper detection
+    chain_fields:       # Added by integrations/audit_log.py to every stored record
+      seq: "integer, 0-based, no gaps"
+      prev_hash: "SHA-256 hex of the previous record (64 zeros for the first)"
+      hash: "SHA-256 hex of this record's canonical JSON, excluding hash itself"
     siem_forward: true  # Forward all events to SIEM within 30 seconds
 
 ---

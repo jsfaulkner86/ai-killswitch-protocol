@@ -17,6 +17,9 @@ from typing import Any
 
 import numpy as np
 
+from integrations.audit_log import AuditEvent, audit
+from integrations.halt import HaltRequest, request_halt
+
 # ---------------------------------------------------------------------------
 # Logging — structured JSON for SIEM ingestion
 # ---------------------------------------------------------------------------
@@ -162,7 +165,25 @@ def _classify(psi: float, kl: float) -> tuple[str, bool]:
 
 
 def _log_drift_event(result: DriftResult) -> None:
-    """Write drift result to immutable audit log (SIEM-ready JSON)."""
+    """Record the drift check in the tamper-evident audit log, then the module log."""
+    audit(
+        AuditEvent(
+            audit_event_id=result.audit_event_id,
+            event_type="DRIFT_CHECK",
+            timestamp=result.check_timestamp,
+            agent_or_twin_id=result.twin_id,
+            trigger_id=result.trigger_id if result.trigger_fired else None,
+            tier=0 if result.trigger_fired else None,
+            system_component="drift-detection",
+            details={
+                "psi": result.psi,
+                "kl_divergence": result.kl_divergence,
+                "status": result.status,
+                "trigger_fired": result.trigger_fired,
+                **result.details,
+            },
+        )
+    )
     payload = {
         "audit_event_id": result.audit_event_id,
         "event_type": "DRIFT_CHECK",
@@ -178,10 +199,7 @@ def _log_drift_event(result: DriftResult) -> None:
 
 
 def _fire_halt_trigger(result: DriftResult) -> None:
-    """
-    Fire AT-004: suspend twin inference.
-    In production: call the orchestration layer halt API.
-    """
+    """Fire AT-004: suspend twin inference via the configured halt adapter."""
     logger.warning(
         json.dumps(
             {
@@ -197,8 +215,17 @@ def _fire_halt_trigger(result: DriftResult) -> None:
             }
         )
     )
-    # TODO: replace with actual orchestration API call
-    # requests.post(ORCHESTRATION_HALT_URL, json={"twin_id": result.twin_id, "trigger": "AT-004"})
+    request_halt(
+        HaltRequest(
+            trigger_id=result.trigger_id,
+            action="suspend_twin_inference",
+            target_type="twin",
+            target_id=result.twin_id,
+            tier=0,
+            reason=result.details.get("message", "Model drift exceeded halt threshold"),
+            source_audit_event_id=result.audit_event_id,
+        )
+    )
 
 
 # ---------------------------------------------------------------------------

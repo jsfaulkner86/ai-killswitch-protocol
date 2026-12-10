@@ -9,6 +9,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — halt execution and audit store (policy v1.1.0)
+- **Policy v1.1.0:** AT-003 fires on 2 consecutive failed FHIR sync cycles (conflict resolved). AT-005 is evaluated per reading and quarantines on the first impossible value ("sustained" removed). New `halt_execution` and `audit_store` sections.
+- **Halt engine** (`integrations/halt.py`): pluggable adapter, HTTPS webhook by default, 3 attempts. Every halt is audited before and after. A failed or unconfigured halt is recorded as `KILL_SWITCH_HALT_FAILED` and escalates alerts to Tier 2. Replaces the logging-only halt stubs in the IoT validator and drift detector.
+- **Tamper-evident audit log** (`integrations/audit_log.py`): append-only, SHA-256 hash-chained JSONL with sequence numbers, file locking and fsync; each record forwarded on logger `aksp.audit` for SIEM. `verify_chain()` detects edits, deletions and reordering.
+- **AT-003 monitor** (`digital_twins/fhir_sync_monitor.py`): per-twin consecutive-failure counter, one halt per suspension, audited reinstatement.
+- **Policy sync tests** fail CI if code constants drift from `protocol/killswitch-policy.yaml`.
+
+### Changed
+- `fhir_r4_client.validate_sync()` returns `cycle_failed` (one cycle's result) instead of `trigger_at003`; the monitor decides when AT-003 fires.
+
 ### Fixed — fail-closed safety
 - **IoT validator (AT-005):** NaN, ±infinity, boolean and `None` values now fire AT-005 instead of passing as valid. Empty readings and readings with no recognized metrics fail closed. Unrecognized metrics are recorded on the result and logged (`UNRECOGNIZED_METRIC`) for rule review.
 - **Drift detection (AT-004):** production values outside the baseline range now count toward PSI/KL via open-ended tail buckets (previously dropped; KL returned `NaN` on disjoint distributions). Empty or non-finite inputs now return `HALT` with `details.reason = "invalid_input"`.

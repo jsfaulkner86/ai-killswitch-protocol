@@ -268,8 +268,10 @@ def _audit_log(event_type: str, details: dict) -> None:
 # ---------------------------------------------------------------------------
 def validate_sync(resource_type: str, resources: list[dict]) -> dict[str, Any]:
     """
-    Validate a list of FHIR resources against sync rules.
-    Returns dict with valid (bool), violations (list), and trigger_at003 (bool).
+    Validate one FHIR sync cycle against the sync rules.
+    Returns dict with valid (bool), violations (list) and cycle_failed (bool).
+    A single failed cycle does not fire AT-003 by itself: the policy fires it
+    after consecutive failures, which digital_twins/fhir_sync_monitor.py counts.
     """
     violations = []
     for resource in resources:
@@ -292,7 +294,7 @@ def validate_sync(resource_type: str, resources: list[dict]) -> dict[str, Any]:
             "resource_count": len(resources),
             "valid": valid,
             "violations": violations,
-            "trigger_at003": not valid,
+            "cycle_failed": not valid,
         },
     )
-    return {"valid": valid, "violations": violations, "trigger_at003": not valid}
+    return {"valid": valid, "violations": violations, "cycle_failed": not valid}
