@@ -47,11 +47,13 @@ class TestKillSwitchOnRealPayloads:
     def test_iot_validator_decides_correctly_for_each_reading(self, heart_rate_observations):
         rule = PLAUSIBILITY_RULES["heart_rate_bpm"]
         checked = 0
-        for obs in heart_rate_observations:
+        for n, obs in enumerate(heart_rate_observations):
             value = obs.get("valueQuantity", {}).get("value")
             if value is None:
                 continue
-            result = validate_reading(f"hapi-{obs['id']}", "sandbox", {"heart_rate_bpm": value})
+            # Pseudonymized stream ID: never pass raw FHIR resource IDs to the validator.
+            stream_id = f"sandbox-stream-{n:03d}"
+            result = validate_reading(stream_id, "sandbox", {"heart_rate_bpm": value})
             expected_plausible = (
                 isinstance(value, int | float)
                 and not isinstance(value, bool)
