@@ -13,6 +13,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **IoT validator (AT-005):** NaN, ±infinity, boolean and `None` values now fire AT-005 instead of passing as valid. Empty readings and readings with no recognized metrics fail closed. Unrecognized metrics are recorded on the result and logged (`UNRECOGNIZED_METRIC`) for rule review.
 - **Drift detection (AT-004):** production values outside the baseline range now count toward PSI/KL via open-ended tail buckets (previously dropped; KL returned `NaN` on disjoint distributions). Empty or non-finite inputs now return `HALT` with `details.reason = "invalid_input"`.
 
+### Fixed — FHIR authentication and alert logging
+- **FHIR client:** replaced client-secret auth with SMART Backend Services. It signs a JWT client assertion (RS384, `exp` ≤ 5 min, unique `jti`, `iss`/`sub` = client ID, `aud` = token URL), requests `system/` scopes, and caches the token until 60 s before expiry. It rejects non-`https` token and FHIR URLs. Reads its config from the `.env.example` names (`FHIR_BASE_URL`, `SMART_*`), matching ehr-mcp.
+- **FHIR client:** search audit events log parameter names only, never values, which can contain PHI. Tokens and assertions are never logged.
+- **Alert dispatcher:** failed sends no longer log staff phone numbers, email addresses or raw exception text. They log the channel, recipient role and error type. Unconfigured channels (blank routing key or endpoint) are skipped instead of posted.
+- `epic-webhook.yaml` and `.env.example` updated to match: private-key reference instead of a client secret, `system/` scopes, and the dispatcher variables the code actually reads.
+
 ### Fixed — build and tooling
 - Renamed Python modules to importable names (`digital_twins/`, `iot_validator.py`, `drift_detection.py`, `fhir_r4_client.py`, `alert_dispatcher.py`) and updated all references. The test suite previously collected zero tests.
 - Repaired truncated `tests/test_iot_validator.py`; corrected the mislabeled `warning_distributions` fixture (it produced HALT, not WARNING).

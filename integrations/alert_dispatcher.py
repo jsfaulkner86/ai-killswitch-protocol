@@ -90,9 +90,12 @@ def dispatch_halt_alert(
 
     # Tier 0+ — CMIO SMS + email within 5 minutes
     results["cmio_sms"] = _send_sms(
-        CMIO_PHONE, f"[AKSP T{tier}] Kill Switch fired: {agent_or_twin_id}. Trigger: {trigger_id}."
+        "cmio",
+        CMIO_PHONE,
+        f"[AKSP T{tier}] Kill Switch fired: {agent_or_twin_id}. Trigger: {trigger_id}.",
     )
     results["cmio_email"] = _send_email(
+        "cmio",
         to=CMIO_EMAIL,
         subject=f"[AKSP Tier {tier}] Kill Switch Event — {agent_or_twin_id}",
         body=f"Trigger: {trigger_id}\nReason: {halt_reason}\nAudit ID: {audit_event_id}",
@@ -101,15 +104,16 @@ def dispatch_halt_alert(
     # Tier 2+ — CIO, Legal, EHR Liaison
     if tier >= 2:
         results["cio_sms"] = _send_sms(
-            CIO_PHONE, f"[AKSP T{tier}] Kill Switch: {agent_or_twin_id}."
+            "cio", CIO_PHONE, f"[AKSP T{tier}] Kill Switch: {agent_or_twin_id}."
         )
         results["cio_email"] = _send_email(
-            CIO_EMAIL, f"[AKSP Tier {tier}] Kill Switch", f"Audit ID: {audit_event_id}"
+            "cio", CIO_EMAIL, f"[AKSP Tier {tier}] Kill Switch", f"Audit ID: {audit_event_id}"
         )
         results["legal_email"] = _send_email(
-            LEGAL_EMAIL, f"[AKSP Tier {tier}] Legal Notice", f"Audit ID: {audit_event_id}"
+            "legal", LEGAL_EMAIL, f"[AKSP Tier {tier}] Legal Notice", f"Audit ID: {audit_event_id}"
         )
         results["ehr_liaison_email"] = _send_email(
+            "ehr_liaison",
             EHR_LIAISON_EMAIL,
             f"[AKSP Tier {tier}] EHR Disconnect Notice",
             f"Audit ID: {audit_event_id}",
@@ -122,51 +126,66 @@ def dispatch_halt_alert(
 # ---------------------------------------------------------------------------
 # Channel senders — replace stubs with real SDK calls in production
 # ---------------------------------------------------------------------------
+def _log_dispatch_failure(channel: str, recipient_role: str | None, exc: Exception) -> None:
+    """
+    Log a failed dispatch without contact details or exception text: request
+    exceptions can echo the URL and payload, which may hold phone numbers,
+    email addresses or routing keys.
+    """
+    logger.error(
+        json.dumps(
+            {
+                "event_type": "ALERT_DISPATCH_FAILED",
+                "channel": channel,
+                "recipient_role": recipient_role,
+                "error_type": type(exc).__name__,
+            }
+        )
+    )
+
+
+def _post(channel: str, recipient_role: str | None, url: str, payload: dict) -> str:
+    try:
+        r = requests.post(url, json=payload, timeout=5)
+        return f"sent:{r.status_code}"
+    except Exception as e:  # noqa: BLE001 — a failed channel must not stop the others
+        _log_dispatch_failure(channel, recipient_role, e)
+        return "failed"
+
+
 def _send_pagerduty(summary: str, details: dict, severity: str = "warning") -> str:
+    if not PAGERDUTY_ROUTING_KEY:
+        return "skipped:not_configured"
     payload = {
         "routing_key": PAGERDUTY_ROUTING_KEY,
         "event_action": "trigger",
         "payload": {"summary": summary, "severity": severity, "custom_details": details},
     }
-    try:
-        r = requests.post("https://events.pagerduty.com/v2/enqueue", json=payload, timeout=5)
-        return f"sent:{r.status_code}"
-    except Exception as e:
-        logger.error(f"PagerDuty dispatch failed: {e}")
-        return "failed"
+    return _post("pagerduty", "on_call", "https://events.pagerduty.com/v2/enqueue", payload)
 
 
 def _send_siem(payload: dict) -> str:
-    try:
-        r = requests.post(SIEM_SYSLOG_ENDPOINT, json=payload, timeout=5)
-        return f"sent:{r.status_code}"
-    except Exception as e:
-        logger.error(f"SIEM dispatch failed: {e}")
-        return "failed"
+    if not SIEM_SYSLOG_ENDPOINT:
+        return "skipped:not_configured"
+    return _post("siem", None, SIEM_SYSLOG_ENDPOINT, payload)
 
 
-def _send_email(to: str, subject: str, body: str) -> str:
+def _send_email(recipient_role: str, to: str, subject: str, body: str) -> str:
+    if not EMAIL_API_ENDPOINT:
+        return "skipped:not_configured"
     if not to:
         return "skipped:no_recipient"
-    try:
-        r = requests.post(
-            EMAIL_API_ENDPOINT, json={"to": to, "subject": subject, "body": body}, timeout=5
-        )
-        return f"sent:{r.status_code}"
-    except Exception as e:
-        logger.error(f"Email dispatch failed to {to}: {e}")
-        return "failed"
+    return _post(
+        "email", recipient_role, EMAIL_API_ENDPOINT, {"to": to, "subject": subject, "body": body}
+    )
 
 
-def _send_sms(phone: str, message: str) -> str:
+def _send_sms(recipient_role: str, phone: str, message: str) -> str:
+    if not SMS_API_ENDPOINT:
+        return "skipped:not_configured"
     if not phone:
-        return "skipped:no_phone"
-    try:
-        r = requests.post(SMS_API_ENDPOINT, json={"to": phone, "message": message}, timeout=5)
-        return f"sent:{r.status_code}"
-    except Exception as e:
-        logger.error(f"SMS dispatch failed to {phone}: {e}")
-        return "failed"
+        return "skipped:no_recipient"
+    return _post("sms", recipient_role, SMS_API_ENDPOINT, {"to": phone, "message": message})
 
 
 def _audit_log(tier, agent_id, trigger_id, audit_event_id, ts, results) -> None:
