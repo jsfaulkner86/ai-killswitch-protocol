@@ -9,6 +9,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — AT-006 unauthorized agent action (policy v1.2.0)
+- **Scope guard** (`integrations/scope_guard.py`): a deny-by-default gate every agent action passes before it runs. A denied action never executes; it fires AT-006 (audit, immediate halt of the agent, security alert).
+- **Machine-readable permissions** for agt-001 to agt-003 in `agents/agent-registry.yaml`, translated from each agent's written scope, with its PROHIBITED red lines as explicit deny rules.
+- Fail closed: unregistered agents, non-ACTIVE agents, malformed requests and agents with no permissions are denied and halted. An unreadable registry denies every action.
+- A halted agent that keeps acting re-issues the halt once and escalates to Tier 2.
+- Security alerts also go to the CSO (SMS + email) and to the SIEM under a `security` category.
+
 ### Added — halt execution and audit store (policy v1.1.0)
 - **Policy v1.1.0:** AT-003 fires on 2 consecutive failed FHIR sync cycles (conflict resolved). AT-005 is evaluated per reading and quarantines on the first impossible value ("sustained" removed). New `halt_execution` and `audit_store` sections.
 - **Halt engine** (`integrations/halt.py`): pluggable adapter, HTTPS webhook by default, 3 attempts. Every halt is audited before and after. A failed or unconfigured halt is recorded as `KILL_SWITCH_HALT_FAILED` and escalates alerts to Tier 2. Replaces the logging-only halt stubs in the IoT validator and drift detector.

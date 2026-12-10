@@ -53,8 +53,8 @@ monitored_metrics:
       action_on_breach: "trigger AT-008 (runaway loop halt)"
 
     - metric: scope_boundary_violation
-      source: "action permission checker"
-      check_frequency_ms: 100
+      source: "/integrations/scope_guard.py (permissions in /agents/agent-registry.yaml)"
+      evaluation: pre_action_gate   # synchronous, on every action; not polled
       action_on_breach: "trigger AT-006 (immediate_halt_security_alert)"
 
   per_digital_twin:

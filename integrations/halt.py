@@ -53,6 +53,7 @@ class HaltRequest(BaseModel):
     tier: int = 0
     reason: str
     source_audit_event_id: str | None = None
+    security_alert: bool = False  # AT-006: also notify the CSO / SIEM security category
     requested_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
 
 
@@ -232,14 +233,17 @@ class HaltEngine:
             reason = f"HALT FAILED ({error}); human action required. {reason}"
         elif not audit_ok:
             reason = f"AUDIT WRITE FAILED; halt executed. {reason}"
+        alert_kwargs: dict[str, Any] = {
+            "tier": alert_tier,
+            "agent_or_twin_id": request.target_id,
+            "trigger_id": request.trigger_id,
+            "halt_reason": reason,
+            "audit_event_id": request.source_audit_event_id,
+        }
+        if request.security_alert:
+            alert_kwargs["security"] = True
         try:
-            self.dispatcher(
-                tier=alert_tier,
-                agent_or_twin_id=request.target_id,
-                trigger_id=request.trigger_id,
-                halt_reason=reason,
-                audit_event_id=request.source_audit_event_id,
-            )
+            self.dispatcher(**alert_kwargs)
         except Exception as exc:  # noqa: BLE001 — alerting failure must not mask the halt
             logger.critical(
                 json.dumps(

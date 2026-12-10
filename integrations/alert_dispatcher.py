@@ -36,6 +36,8 @@ CMIO_PHONE = os.environ.get("CMIO_PHONE", "")
 CIO_EMAIL = os.environ.get("CIO_EMAIL", "")
 CIO_PHONE = os.environ.get("CIO_PHONE", "")
 LEGAL_EMAIL = os.environ.get("LEGAL_EMAIL", "")
+CSO_EMAIL = os.environ.get("CSO_EMAIL", "")
+CSO_PHONE = os.environ.get("CSO_PHONE", "")
 EHR_LIAISON_EMAIL = os.environ.get("EHR_LIAISON_EMAIL", "")
 
 
@@ -55,10 +57,12 @@ def dispatch_halt_alert(
     trigger_id: str,
     halt_reason: str,
     audit_event_id: str | None = None,
+    security: bool = False,
 ) -> dict[str, Any]:
     """
     Dispatch halt alerts per notification requirements in killswitch-policy.yaml.
-    Returns dict of dispatch results by channel.
+    security=True (AT-006) adds the on_security_trigger recipients: CSO and the
+    SIEM security category. Returns dict of dispatch results by channel.
     """
     if audit_event_id is None:
         audit_event_id = str(uuid.uuid4())
@@ -81,6 +85,7 @@ def dispatch_halt_alert(
     results["siem"] = _send_siem(
         {
             "event_type": "KILL_SWITCH_HALT",
+            "category": "security" if security else "clinical_safety",
             "tier": tier,
             "agent_or_twin_id": agent_or_twin_id,
             "trigger_id": trigger_id,
@@ -102,6 +107,18 @@ def dispatch_halt_alert(
         subject=f"[AKSP Tier {tier}] Kill Switch Event — {agent_or_twin_id}",
         body=f"Trigger: {trigger_id}\nReason: {halt_reason}\nAudit ID: {audit_event_id}",
     )
+
+    # Security triggers (AT-006) — CSO SMS + email within 5 minutes
+    if security:
+        results["cso_sms"] = _send_sms(
+            "cso", CSO_PHONE, f"[AKSP SECURITY T{tier}] Agent halted: {agent_or_twin_id}."
+        )
+        results["cso_email"] = _send_email(
+            "cso",
+            to=CSO_EMAIL,
+            subject=f"[AKSP SECURITY Tier {tier}] Unauthorized agent action — {agent_or_twin_id}",
+            body=f"Trigger: {trigger_id}\nReason: {halt_reason}\nAudit ID: {audit_event_id}",
+        )
 
     # Tier 2+ — CIO, Legal, EHR Liaison
     if tier >= 2:

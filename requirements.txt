@@ -6,3 +6,4 @@ pydantic>=2.6.0
 python-dotenv>=1.0.0
 PyJWT>=2.8.0           # SMART Backend Services client assertion
 cryptography>=42.0.0   # RS384 signing
+pyyaml>=6.0            # agent registry (AT-006 scope guard)

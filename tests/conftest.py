@@ -99,6 +99,7 @@ from pathlib import Path  # noqa: E402
 
 from integrations import audit_log as _audit_log  # noqa: E402
 from integrations import halt as _halt  # noqa: E402
+from integrations import scope_guard as _scope_guard  # noqa: E402
 
 
 class RecordingHaltAdapter:
@@ -147,3 +148,4 @@ def killswitch(tmp_path):
     yield KillSwitchHarness(audit_path, adapter, engine, alerts)
     _halt.set_halt_engine(None)
     _audit_log.set_audit_log(None)
+    _scope_guard.set_scope_guard(None)

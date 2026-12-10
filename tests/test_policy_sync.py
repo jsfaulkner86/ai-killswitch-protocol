@@ -74,3 +74,20 @@ def test_halt_failure_escalation_matches_policy(policy):
         halt.ESCALATION_TIER_ON_FAILURE == execution["on_halt_failure"]["escalate_alerts_to_tier"]
     )
     assert execution["when_unconfigured"] == "treat_as_failed_halt"
+
+
+def test_at006_matches_policy(triggers):
+    from integrations import scope_guard
+
+    at006 = triggers["AT-006"]
+    assert scope_guard.TRIGGER_ID == at006["id"]
+    assert scope_guard.ACTION == at006["action"]
+    assert scope_guard.TIER == at006["tier"]
+    assert at006["default"] == "deny"
+    assert at006["evaluation"] == "pre_action_gate"
+    assert at006["halted_agent_retry"]["escalate_alerts_to_tier"] == halt.ESCALATION_TIER_ON_FAILURE
+
+
+def test_security_trigger_notifies_cso(policy):
+    recipients = [n["notify"] for n in policy["notification_requirements"]["on_security_trigger"]]
+    assert "cso" in recipients

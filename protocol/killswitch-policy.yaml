@@ -1,12 +1,15 @@
 # AI Kill Switch Protocol — Core Policy Definition
-# The Faulkner Group | Version 1.1.0 | 2026-12-10
+# The Faulkner Group | Version 1.2.0 | 2026-12-10
 # Compliance: HIPAA 45 CFR 164.312, FDA 21 CFR Part 11, ISO 13485:2016
 
 metadata:
   policy_id: AKSP-CORE-001
-  version: "1.1.0"
+  version: "1.2.0"
   effective_date: "2026-12-10"
   change_summary: |
+    1.2.0: AT-006 defined as a deny-by-default pre-action gate against
+    machine-readable permissions in agents/agent-registry.yaml. Security
+    triggers also notify the CSO.
     1.1.0: AT-003 fires at 2 consecutive failed sync cycles (resolves ">2" vs "2"
     conflict). AT-005 fires on the first impossible reading (no "sustained"
     window). Added halt_execution and audit_store sections.
@@ -106,6 +109,22 @@ trigger_conditions:
       description: Agent attempts action outside its defined scope or permission boundary
       action: immediate_halt_security_alert
       tier: 0
+      evaluation: pre_action_gate        # checked before the action runs; a denied action never executes
+      default: deny                      # anything not explicitly allowed is out of scope
+      scope_source: agents/agent-registry.yaml   # registered_agents[].permissions
+      precedence: prohibited_over_allowed
+      fires_on:
+        - action_not_in_allowed_actions
+        - action_in_prohibited_actions
+        - unregistered_agent
+        - agent_not_active               # registry status other than ACTIVE
+        - malformed_action_request
+      halted_agent_retry:
+        description: A halted agent that still attempts actions means the halt did not take effect.
+        action: deny_reissue_halt_and_escalate
+        escalate_alerts_to_tier: 2
+        once_per_halt: true              # later attempts are denied and audited only
+      audit_allowed_actions: false       # allowed actions go to the SIEM log stream, not the hash-chained audit store
 
     - id: AT-007
       name: latency_sla_breach
@@ -212,6 +231,14 @@ notification_requirements:
       sla_min: 5
     - notify: "security_siem"
       method: "syslog"
+      sla_sec: 30
+  on_security_trigger:                  # AT-006 (action immediate_halt_security_alert)
+    - notify: "cso"
+      method: "sms + email"
+      sla_min: 5
+    - notify: "security_siem"
+      method: "syslog"
+      category: "security"
       sla_sec: 30
   on_tier_2_or_higher:
     - notify: "cio"

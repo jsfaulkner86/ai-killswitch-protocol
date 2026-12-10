@@ -38,6 +38,7 @@ base_event_schema:
         - DRIFT_CHECK
         - FHIR_SYNC_VALIDATION
         - IOT_VALIDATION
+        - AGENT_SCOPE_CHECK
         - CONFIDENCE_CHECK
         - CIRCUIT_BREAKER_STATE_CHANGE
         - WATCHDOG_ALERT
