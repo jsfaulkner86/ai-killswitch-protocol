@@ -19,6 +19,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Alert dispatcher:** failed sends no longer log staff phone numbers, email addresses or raw exception text. They log the channel, recipient role and error type. Unconfigured channels (blank routing key or endpoint) are skipped instead of posted.
 - `epic-webhook.yaml` and `.env.example` updated to match: private-key reference instead of a client secret, `system/` scopes, and the dispatcher variables the code actually reads.
 
+### Added — sandbox integration tests
+- `tests/sandbox/` (`make sandbox`, `pytest -m sandbox`; excluded from the default run). SMART Backend Services auth is tested end to end against the SMART Health IT reference server: tokens are issued for `system/*.read`, `system/*.rs` and resource scopes; the server rejects assertions with an unregistered key, an expired `exp` or the wrong `aud`; and tokens are cached. FHIR read/search, the IoT validator and `validate_sync` run on real Observation payloads from public HAPI R4.
+- No secrets: each run generates and registers a throwaway RSA key. A `Sandbox integration` workflow runs on demand and weekly, separate from CI so a sandbox outage never blocks a merge.
+
 ### Fixed — build and tooling
 - Renamed Python modules to importable names (`digital_twins/`, `iot_validator.py`, `drift_detection.py`, `fhir_r4_client.py`, `alert_dispatcher.py`) and updated all references. The test suite previously collected zero tests.
 - Repaired truncated `tests/test_iot_validator.py`; corrected the mislabeled `warning_distributions` fixture (it produced HALT, not WARNING).

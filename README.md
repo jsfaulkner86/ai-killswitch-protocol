@@ -207,6 +207,8 @@ make test
 
 No devices, EHR or credentials are needed: every test uses synthetic data.
 
+`make sandbox` runs opt-in integration tests against public servers: SMART Backend Services auth against the [SMART Health IT reference server](https://bulk-data.smarthealthit.org) and FHIR reads against [HAPI FHIR R4](https://hapi.fhir.org/baseR4). Each run registers a throwaway key, so no secrets are needed.
+
 ---
 
 ## Contributing and security

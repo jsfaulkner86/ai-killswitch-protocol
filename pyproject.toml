@@ -102,7 +102,10 @@ pythonpath = ["."]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = "-v --tb=short"
+addopts = "-v --tb=short -m 'not sandbox'"
+markers = [
+  "sandbox: calls public FHIR/SMART test servers; opt in with `pytest -m sandbox` (make sandbox)",
+]
 
 # ---------------------------------------------------------------------------
 # mypy

@@ -77,7 +77,8 @@ Governance Audit Log (governance/audit-log-schema.yaml)
 
 ```bash
 make install     # install all dependencies
-make test        # run pytest suite
+make test        # run pytest suite (offline; sandbox tests excluded)
+make sandbox     # opt-in integration tests vs public SMART/FHIR sandboxes (network)
 make lint        # ruff check
 make format      # black format
 make validate    # run IoT validator example

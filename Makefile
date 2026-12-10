@@ -1,4 +1,4 @@
-.PHONY: install test lint format format-check validate drift clean help
+.PHONY: install test sandbox lint format format-check validate drift clean help
 
 PYTHON := python3
 PIP    := pip
@@ -9,6 +9,9 @@ help:  ## Show available commands
 install:  ## Install all dependencies
 	$(PIP) install -r requirements.txt
 	$(PIP) install -r requirements-dev.txt
+
+sandbox:  ## Run opt-in integration tests against public SMART/FHIR sandboxes (network)
+	pytest tests/sandbox -m sandbox -v --tb=short
 
 lint:  ## Run ruff linter
 	ruff check integrations/ digital_twins/ tests/

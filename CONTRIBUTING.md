@@ -15,7 +15,8 @@ Bug reports, protocol questions and pull requests are welcome.
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 make install
-make test      # pytest
+make test      # pytest (offline)
+make sandbox   # opt-in: real SMART auth + FHIR reads against public sandboxes
 make lint      # ruff
 make format    # black
 ```
