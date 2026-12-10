@@ -122,6 +122,21 @@ class TestDeniedFiresAT006:
         assert exc.value.decision.reason == "not_in_allowed_actions"
 
 
+class TestPermits:
+    def test_permits_has_no_side_effects(self, guard, killswitch):
+        assert guard.permits("agt-a", "fhir.read:Observation") is True
+        assert guard.permits("agt-a", "fhir.read:MedicationRequest") is False
+        assert guard.permits("agt-unknown", "fhir.read:Observation") is False
+        assert guard.permits("agt-a", "free text") is False
+        assert killswitch.adapter.requests == []
+        assert killswitch.audit_types() == []
+        assert not guard.is_halted("agt-a")
+
+    def test_permits_false_once_halted(self, guard, killswitch):
+        guard.authorize("agt-a", "fhir.write:Observation")
+        assert guard.permits("agt-a", "fhir.read:Observation") is False
+
+
 class TestHaltedAgent:
     def test_halted_agent_denied_even_for_in_scope_action(self, guard, killswitch):
         guard.authorize("agt-a", "fhir.write:Observation")

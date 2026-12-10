@@ -224,6 +224,22 @@ class ScopeGuard:
             )
         return decision
 
+    def permits(self, agent_id: str, action: str) -> bool:
+        """
+        Side-effect-free check: would authorize() allow this? No audit, no halt.
+        For narrowing a request to what the agent may see (minimum necessary)
+        before authorizing it. Never use it in place of authorize().
+        """
+        if not isinstance(agent_id, str) or not _AGENT_ID_RE.match(agent_id):
+            return False
+        if not isinstance(action, str) or not _ACTION_RE.match(action):
+            return False
+        with self._lock:
+            if self._registry is None or agent_id in self._halted:
+                return False
+            reason, _ = self._evaluate(self._registry.get(agent_id), action)
+        return reason == "allowed"
+
     def require(self, agent_id: str, action: str) -> ScopeDecision:
         """authorize(), raising ScopeViolation on deny. Convenient for agent runtimes."""
         decision = self.authorize(agent_id, action)
