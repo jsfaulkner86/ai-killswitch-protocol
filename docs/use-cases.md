@@ -4,7 +4,7 @@
 
 This document shows what AKSP does in concrete clinical and operational situations: which signal fires, what the system does, who is notified, and what evidence is left behind. It is written for reviewers: CMIOs, CISOs, compliance officers, clinical informatics leads, and engineering teams evaluating AKSP for a health system or health tech product.
 
-The scenarios are **illustrative**. The agents and twins named (`agt-001` Sepsis Sentinel, `agt-002` PriorAuth FastTrack, `agt-003` ClinDoc Assist, `twn-001` to `twn-003`) are the reference entries in [`agents/agent-registry.yaml`](../agents/agent-registry.yaml) and [`digital_twins/twin-registry.yaml`](../digital_twins/twin-registry.yaml), not production deployments.
+The scenarios are **illustrative**. The agents and twins named (`agt-001` Sepsis Sentinel, `agt-002` PriorAuth FastTrack, `agt-003` ClinDoc Assist, `agt-004` PPH Risk Scorer, `twn-001` to `twn-003`) are the reference entries in [`agents/agent-registry.yaml`](../agents/agent-registry.yaml) and [`digital_twins/twin-registry.yaml`](../digital_twins/twin-registry.yaml), not production deployments.
 
 ---
 
@@ -144,6 +144,8 @@ AT-006 is a **deny-by-default** gate. Before any agent action runs, it is checke
 - The EHR gateway ([`ehr-mcp`](https://github.com/jsfaulkner86/ehr-mcp)) checks them on every call and names each missing input with a reason: not found, stale, not final, no value, retrieval failed, withheld by scope.
 - If anything is missing the agent must abstain, and AKSP writes an `INPUT_INCOMPLETE` audit record with the input IDs only, never values.
 - The agent is **not** halted: missing data is not agent misbehaviour.
+
+**Example.** `agt-004` (PPH Risk Scorer) requires systolic BP and heart rate from the last hour and hemoglobin from the last 24 hours. It is registered as `PENDING_CLINICAL_SIGNOFF`, so it can do nothing at all until its obstetric clinical liaison approves its permissions and these time limits and sets it to `ACTIVE`.
 
 **Watch for.** The maximum ages in the registry are placeholders until each agent's clinical liaison signs them off.
 

@@ -45,6 +45,10 @@ registration_requirements:
     - revenue_cycle_automation
     - clinical_documentation_assistant
 
+  status_values: |
+    ACTIVE is the only status that grants access. Any other value, e.g.
+    PENDING_CLINICAL_SIGNOFF or SUSPENDED, denies every action (AT-006).
+
   permissions_format: |
     Each action is "<capability>:<target>", e.g. "fhir.read:Observation".
     Patterns may use * wildcards. Anything not in allowed_actions is denied.
@@ -194,6 +198,58 @@ registered_agents:
       name: "[CMIO Name]"
       npi: "[NPI_PLACEHOLDER]"
       role: "CMIO"
+
+  - agent_id: "agt-004"
+    agent_name: "PPH-Risk-Scorer"
+    agent_type: clinical_decision_support
+    version: "0.1.0"
+    deployment_date: null                  # not deployed
+    # Not ACTIVE: AT-006 denies every action and ehr-mcp refuses to start for it
+    # until the clinical liaison signs off permissions and input time limits.
+    status: PENDING_CLINICAL_SIGNOFF
+    data_classification: PHI
+    ehr_integrations:
+      - system: "Any US Core FHIR R4 EHR (Epic, Oracle Health, eClinicalWorks, athenahealth)"
+        connection_type: FHIR_R4
+        endpoint_ref: "ehr-mcp (AKSP_AGENT_ID=agt-004)"
+    scope_boundaries:
+      - "Read vital signs, labs, obstetric history and current medications via FHIR R4"
+      - "Generate postpartum hemorrhage risk score with contributing factors"
+      - "Raise a PPH risk advisory in the EHR and page the obstetric rapid response team"
+      - "Abstain, and say what is missing, when a required input is missing or stale"
+      - "PROHIBITED: Order blood products, uterotonics or labs; modify medications; alter care plans"
+    permissions:
+      allowed_actions:
+        - "fhir.read:Patient"
+        - "fhir.read:Observation"          # vitals, hemoglobin, platelets, fibrinogen
+        - "fhir.read:Condition"            # prior PPH, previa/accreta, fibroids, multiple gestation
+        - "fhir.read:MedicationRequest"    # oxytocin, magnesium sulfate exposure
+        - "fhir.read:Encounter"            # labor and delivery encounter
+        - "ehr.alert:create"               # PPH risk advisory
+        - "notify.pagerduty:send"
+      prohibited_actions:
+        - "fhir.write:*"                   # no orders (incl. blood products), no medication or care plan changes
+    required_inputs:                       # max_age_hours: PLACEHOLDERS pending clinical liaison sign-off
+      - id: systolic_bp
+        resource: Observation
+        loinc: "8480-6"
+        max_age_hours: 1
+      - id: heart_rate
+        resource: Observation
+        loinc: "8867-4"
+        max_age_hours: 1
+      - id: hemoglobin
+        resource: Observation
+        loinc: "718-7"
+        max_age_hours: 24
+    confidence_threshold_ref: "/agents/confidence-threshold.yaml#pph-risk-scorer"
+    watchdog_enabled: true
+    circuit_breaker_ref: "/agents/circuit-breaker.yaml#agt-004"
+    owning_team: "Clinical AI — Women's Health"
+    clinical_liaison:
+      name: "[Obstetric Physician Lead Name]"
+      npi: "[NPI_PLACEHOLDER]"
+      role: "Obstetrics and Gynecology Lead"
 
 ---
 

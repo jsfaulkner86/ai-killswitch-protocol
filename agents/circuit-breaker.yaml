@@ -80,6 +80,16 @@ per_agent_overrides:
       Notify clinician: "AI documentation assistant unavailable."
       Clinician completes documentation manually.
 
+  agt-004:  # PPH-Risk-Scorer — time-critical, tight like sepsis (PLACEHOLDER pending sign-off)
+    failure_threshold_percent: 25
+    minimum_calls_before_open: 5
+    evaluation_window_sec: 30
+    open_state_timeout_sec: 300
+    slow_call_threshold_ms: 2000
+    fallback_behavior: |
+      Return "PPH RISK — AI UNAVAILABLE: use the unit's standard PPH risk
+      assessment" advisory to the EHR. Notify the obstetric charge nurse.
+
 ---
 
 audit_requirements:
