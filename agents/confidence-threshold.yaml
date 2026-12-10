@@ -72,6 +72,22 @@ per_agent_thresholds:
     review_date: "2026-07-06"
     reviewed_by: "[CMIO Name, NPI]"
 
+  pph-risk-scorer:
+    agent_id: "agt-004"
+    minimum_confidence: 0.85            # PLACEHOLDER: matches sepsis pending clinical review
+    rationale: |
+      PPH risk drives time-critical obstetric escalation. Held to the same
+      bar as other life-critical CDS until the clinical liaison sets it.
+      Missing or stale inputs are handled before scoring (input
+      completeness): the agent abstains rather than scoring at low confidence.
+    output_types:
+      - output: "pph_risk_score"
+        min_confidence: 0.85
+      - output: "pph_advisory_text"
+        min_confidence: 0.80
+    review_date: "[set at clinical sign-off]"
+    reviewed_by: "[Obstetric Physician Lead Name, NPI]"
+
 ---
 
 calibration_requirements:

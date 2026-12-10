@@ -216,6 +216,37 @@ class TestProductionRegistry:
     def test_red_lines(self, real, killswitch, agent, action, allowed):
         assert sg.ScopeGuard(real).authorize(agent, action).allowed is allowed
 
+    def test_pph_agent_denied_until_clinical_signoff(self, real, killswitch):
+        assert real["agt-004"].status != "ACTIVE"
+        guard = sg.ScopeGuard(real)
+        assert guard.permits("agt-004", "fhir.read:Observation") is False
+        assert guard.authorize("agt-004", "fhir.read:Patient").reason == "agent_not_active"
+
+    @pytest.mark.parametrize(
+        "action,allowed",
+        [
+            ("fhir.read:Observation", True),
+            ("fhir.read:MedicationRequest", True),
+            ("ehr.alert:create", True),
+            ("fhir.read:DocumentReference", False),  # notes not needed for scoring
+            ("fhir.write:ServiceRequest", False),  # no blood product or lab orders
+            ("fhir.write:MedicationRequest", False),  # no uterotonic orders
+            ("fhir.write:CarePlan", False),
+            ("fhir.write:Observation", False),
+        ],
+    )
+    def test_pph_red_lines_once_active(self, real, killswitch, action, allowed):
+        """The red lines that will apply the day the agent is activated."""
+        active = {"agt-004": real["agt-004"].model_copy(update={"status": "ACTIVE"})}
+        assert sg.ScopeGuard(active).authorize("agt-004", action).allowed is allowed
+
+    def test_pph_agent_declares_bp_hr_hemoglobin(self, real):
+        assert {r.id: r.loinc for r in real["agt-004"].required_inputs} == {
+            "systolic_bp": "8480-6",
+            "heart_rate": "8867-4",
+            "hemoglobin": "718-7",
+        }
+
 
 class TestRequiredInputs:
     REG = """

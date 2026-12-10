@@ -9,6 +9,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — PPH agent registration
+- `agt-004` PPH-Risk-Scorer in `agents/agent-registry.yaml`: reads Patient, Observation, Condition, MedicationRequest and Encounter; may raise an advisory and page; every FHIR write is prohibited (no blood product, uterotonic or lab orders). Required inputs: systolic BP and heart rate (1 hour), hemoglobin (24 hours).
+- Registered as `PENDING_CLINICAL_SIGNOFF`: AT-006 denies every action, and `ehr-mcp` will not start for it, until the clinical liaison signs off and the status is set to `ACTIVE`. Time limits, confidence threshold and circuit breaker values are placeholders for that sign-off.
+- Red-line tests for agt-004, run as if active, plus a test that it is denied while pending. The registry now states that only `ACTIVE` grants access.
+
 ### Added — input completeness (policy v1.3.0)
 - Agents declare `required_inputs` in `agents/agent-registry.yaml`: an Observation by LOINC code with an optional maximum age, or a whole section. Malformed or duplicate entries fail the registry closed.
 - `ScopeGuard.required_inputs()` and `ScopeGuard.record_incomplete_inputs()`; the latter writes an `INPUT_INCOMPLETE` audit event (declared input IDs only). Not a halt trigger.
