@@ -217,6 +217,92 @@ class TestProductionRegistry:
         assert sg.ScopeGuard(real).authorize(agent, action).allowed is allowed
 
 
+class TestRequiredInputs:
+    REG = """
+registered_agents:
+  - agent_id: agt-in
+    status: ACTIVE
+    permissions:
+      allowed_actions: ["fhir.read:Observation"]
+    required_inputs:
+      - id: systolic_bp
+        resource: Observation
+        loinc: "8480-6"
+        max_age_hours: 4
+      - id: problem_list
+        resource: Condition
+"""
+
+    @pytest.fixture
+    def guard(self, tmp_path):
+        path = tmp_path / "registry.yaml"
+        path.write_text(self.REG)
+        return sg.ScopeGuard.from_file(path)
+
+    def test_required_inputs_returned(self, guard):
+        assert guard.required_inputs("agt-in") == [
+            {"id": "systolic_bp", "resource": "Observation", "loinc": "8480-6", "max_age_hours": 4},
+            {"id": "problem_list", "resource": "Condition"},
+        ]
+
+    def test_unknown_agent_has_none(self, guard):
+        assert guard.required_inputs("agt-nobody") == []
+        assert sg.ScopeGuard(None).required_inputs("agt-in") == []
+
+    def test_incomplete_inputs_audited_without_halt(self, guard, killswitch):
+        event_id = guard.record_incomplete_inputs("agt-in", ["systolic_bp"])
+        assert killswitch.audit_types() == ["INPUT_INCOMPLETE"]
+        record = killswitch.audit_records()[0]
+        assert record["audit_event_id"] == event_id
+        assert record["details"]["missing_inputs"] == ["systolic_bp"]
+        assert record["details"]["effect"] == "agent_must_abstain"
+        assert record.get("trigger_id") is None
+        assert killswitch.adapter.requests == []  # not a halt trigger
+        assert guard.authorize("agt-in", "fhir.read:Observation").allowed  # agent not halted
+
+    def test_undeclared_or_free_text_never_recorded(self, guard, killswitch, caplog):
+        guard.record_incomplete_inputs("agt-in", ["systolic_bp", "Jane Doe MRN 12345"])
+        assert killswitch.audit_records()[0]["details"]["missing_inputs"] == [
+            "systolic_bp",
+            "undeclared",
+        ]
+        assert "Jane" not in caplog.text and "12345" not in caplog.text
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "{id: x, resource: Observation}",  # Observation without a code
+            '{id: x, resource: Condition, loinc: "8480-6"}',  # code on a section input
+            '{id: "Bad Id", resource: Condition}',
+            '{id: x, resource: Observation, loinc: "abc"}',
+            '{id: x, resource: Observation, loinc: "8480-6", max_age_hours: 0}',
+            "{id: x, resource: Condition, colour: red}",  # unknown key
+        ],
+    )
+    def test_malformed_input_fails_registry_closed(self, tmp_path, entry):
+        path = tmp_path / "registry.yaml"
+        path.write_text(
+            "registered_agents:\n  - agent_id: agt-x\n    status: ACTIVE\n"
+            f"    required_inputs: [{entry}]\n"
+        )
+        with pytest.raises(sg.RegistryError):
+            sg.load_registry(path)
+
+    def test_duplicate_ids_rejected(self, tmp_path):
+        path = tmp_path / "registry.yaml"
+        path.write_text(
+            "registered_agents:\n  - agent_id: agt-x\n    status: ACTIVE\n"
+            "    required_inputs: [{id: a, resource: Condition}, {id: a, resource: Patient}]\n"
+        )
+        with pytest.raises(sg.RegistryError):
+            sg.load_registry(path)
+
+    def test_production_sepsis_agent_declares_vitals(self):
+        real = sg.load_registry(sg.DEFAULT_REGISTRY_PATH)
+        codes = {r.loinc for r in real["agt-001"].required_inputs}
+        assert {"8867-4", "9279-1", "8310-5", "8480-6"} <= codes
+
+
 class TestDispatcherSecurityRouting:
     def test_security_alert_adds_cso_channels(self, monkeypatch):
         sent = []

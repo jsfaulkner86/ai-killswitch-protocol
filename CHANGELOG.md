@@ -9,6 +9,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — input completeness (policy v1.3.0)
+- Agents declare `required_inputs` in `agents/agent-registry.yaml`: an Observation by LOINC code with an optional maximum age, or a whole section. Malformed or duplicate entries fail the registry closed.
+- `ScopeGuard.required_inputs()` and `ScopeGuard.record_incomplete_inputs()`; the latter writes an `INPUT_INCOMPLETE` audit event (declared input IDs only). Not a halt trigger.
+- Policy section `input_completeness`: missing inputs are audited and the agent must abstain. Checked by `ehr-mcp` 0.3.0.
+- agt-001 declares heart rate, respiratory rate, temperature and systolic BP; the maximum ages are placeholders pending clinical liaison sign-off.
+- Use case 6a; use case 5 now notes per-agent token scopes in `ehr-mcp`.
+
 ### Added — documentation
 - README and `docs/compliance-mapping.md` no longer present WORM storage as built in: the repo provides a tamper-evident hash chain, and WORM storage is a production deployment requirement.
 - `docs/use-cases.md`: 16 industry use cases for reviewers, each with trigger, behaviour, notifications, evidence and implementation status (implemented, partial or specified).

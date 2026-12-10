@@ -51,6 +51,16 @@ registration_requirements:
     prohibited_actions wins over allowed_actions and documents the explicit
     red lines. Every agent action must pass integrations/scope_guard.py first.
 
+  required_inputs_format: |
+    Optional. The data an agent must have before it acts. ehr-mcp checks them
+    on every patient-context call; if any is missing the result is marked
+    incomplete, the agent must abstain, and INPUT_INCOMPLETE is audited.
+      - id: systolic_bp          # lowercase slug; the only thing ever logged
+        resource: Observation    # or any section, e.g. Condition: the search must succeed
+        loinc: "8480-6"          # Observation only; found in panels' components too
+        max_age_hours: 6         # Observation only; omit for no age limit
+    max_age_hours values are clinical decisions: the clinical liaison signs them off.
+
 ---
 
 registered_agents:
@@ -84,6 +94,23 @@ registered_agents:
         - "fhir.write:*Request"            # orders: ServiceRequest, MedicationRequest
         - "fhir.write:Medication*"
         - "fhir.write:CarePlan"
+    required_inputs:                       # max_age_hours: PLACEHOLDERS pending clinical liaison sign-off
+      - id: heart_rate
+        resource: Observation
+        loinc: "8867-4"
+        max_age_hours: 4
+      - id: respiratory_rate
+        resource: Observation
+        loinc: "9279-1"
+        max_age_hours: 4
+      - id: body_temperature
+        resource: Observation
+        loinc: "8310-5"
+        max_age_hours: 8
+      - id: systolic_bp
+        resource: Observation
+        loinc: "8480-6"
+        max_age_hours: 4
     confidence_threshold_ref: "/agents/confidence-threshold.yaml#sepsis-sentinel"
     watchdog_enabled: true
     circuit_breaker_ref: "/agents/circuit-breaker.yaml#agt-001"

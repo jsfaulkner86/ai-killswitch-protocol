@@ -38,6 +38,7 @@ The audit trail is written **before** the halt is sent. The one exception: if th
 | 4 | [Documentation assistant tries to sign a note](#4-documentation-assistant-tries-to-sign-a-note) | CMIO, HIM, compliance | AT-006 | ✅ |
 | 5 | [Minimum necessary access to the patient chart](#5-minimum-necessary-access-to-the-patient-chart) | Privacy officer, CISO | AT-006 (via `ehr-mcp`) | ✅ |
 | 6 | [An unknown or compromised agent reaches the EHR gateway](#6-an-unknown-or-compromised-agent-reaches-the-ehr-gateway) | CISO | AT-006 | ✅ |
+| 6a | [An agent is about to score from incomplete data](#6a-an-agent-is-about-to-score-from-incomplete-data) | CMIO, patient safety | Input completeness (not a halt) | ✅ |
 | 7 | [Risk model drift after deployment to a new site](#7-risk-model-drift-after-deployment-to-a-new-site) | Data science, CMIO, quality | AT-004 | ✅ |
 | 8 | [Digital twin loses sync with the EHR](#8-digital-twin-loses-sync-with-the-ehr) | Clinical informatics, integration team | AT-003 | ✅ |
 | 9 | [The halt itself fails](#9-the-halt-itself-fails) | CIO, CMIO | Any | ✅ |
@@ -112,13 +113,14 @@ AT-006 is a **deny-by-default** gate. Before any agent action runs, it is checke
 
 **What AKSP does.**
 - The gateway asks AKSP which data types this agent may read. This check has no side effects: it is not audited and halts nothing.
-- The context returned contains only the approved types. The rest are listed as withheld, so the agent knows its view is partial.
+- The context returned contains only the approved types. The rest are marked `withheld_by_scope`, so the agent knows its view is partial.
+- The gateway's access token is itself limited to the approved types (per-agent SMART scopes), a second lock at the EHR that does not depend on the gateway check.
 - Withholding data is **not** a violation and does not halt the agent. Only an agent with no access to the Patient record is refused outright.
 - Every request is checked before the gateway sends anything to the EHR. The check sees data types only, never patient identifiers.
 
 **Why it matters.** This puts HIPAA's minimum necessary standard (45 CFR 164.502(b)) into practice for AI agents, at the one point where all EHR access flows: the gateway.
 
-**Evidence.** `ehr-mcp`: `ehr_mcp/killswitch.py`, `tests/test_killswitch.py` (pending merge) · AKSP: `ScopeGuard.permits()` in [`integrations/scope_guard.py`](../integrations/scope_guard.py)
+**Evidence.** `ehr-mcp`: `ehr_mcp/killswitch.py`, `ehr_mcp/smart_scopes.py`, `tests/test_killswitch.py` (pending merge) · AKSP: `ScopeGuard.permits()` in [`integrations/scope_guard.py`](../integrations/scope_guard.py)
 
 ### 6. An unknown or compromised agent reaches the EHR gateway
 
@@ -132,6 +134,20 @@ AT-006 is a **deny-by-default** gate. Before any agent action runs, it is checke
 - With enforcement switched on, the gateway refuses to start if it is misconfigured. If the agent registry cannot be read, every action is denied.
 
 **Evidence.** [`tests/test_scope_guard.py`](../tests/test_scope_guard.py) · `ehr-mcp` `tests/test_killswitch.py`
+
+### 6a. An agent is about to score from incomplete data
+
+**Situation.** The sepsis agent needs current heart rate, respiratory rate, temperature and systolic blood pressure. The EHR returns no respiratory rate in the last four hours, and the lab search timed out. Without a rule, the agent scores anyway and the gap is invisible.
+
+**What AKSP does.**
+- Each agent declares its required inputs in the registry (`required_inputs`): a LOINC code and a maximum age for each vital or lab, or a whole section such as the problem list.
+- The EHR gateway ([`ehr-mcp`](https://github.com/jsfaulkner86/ehr-mcp)) checks them on every call and names each missing input with a reason: not found, stale, not final, no value, retrieval failed, withheld by scope.
+- If anything is missing the agent must abstain, and AKSP writes an `INPUT_INCOMPLETE` audit record with the input IDs only, never values.
+- The agent is **not** halted: missing data is not agent misbehaviour.
+
+**Watch for.** The maximum ages in the registry are placeholders until each agent's clinical liaison signs them off.
+
+**Evidence.** `protocol/killswitch-policy.yaml` (`input_completeness`) · [`tests/test_scope_guard.py`](../tests/test_scope_guard.py) (`TestRequiredInputs`) · `ehr-mcp` `tests/test_contract.py` (pending merge)
 
 ---
 

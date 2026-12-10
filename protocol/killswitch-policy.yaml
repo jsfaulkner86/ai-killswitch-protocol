@@ -1,12 +1,15 @@
 # AI Kill Switch Protocol — Core Policy Definition
-# The Faulkner Group | Version 1.2.0 | 2026-12-10
+# The Faulkner Group | Version 1.3.0 | 2026-12-10
 # Compliance: HIPAA 45 CFR 164.312, FDA 21 CFR Part 11, ISO 13485:2016
 
 metadata:
   policy_id: AKSP-CORE-001
-  version: "1.2.0"
+  version: "1.3.0"
   effective_date: "2026-12-10"
   change_summary: |
+    1.3.0: input_completeness. Agents declare required inputs in the
+    registry; missing inputs are audited (INPUT_INCOMPLETE) and the agent
+    must abstain. Not a halt trigger.
     1.2.0: AT-006 defined as a deny-by-default pre-action gate against
     machine-readable permissions in agents/agent-registry.yaml. Security
     triggers also notify the CSO.
@@ -166,6 +169,28 @@ trigger_conditions:
       description: External regulatory body (FDA, OIG, CMS) mandates halt
       authority_roles: ["cio", "legal_counsel", "compliance_officer"]
       tier: 3
+
+---
+
+input_completeness:
+  description: |
+    No silent missing data. An agent declares in the registry the inputs it
+    must have before it acts (registered_agents[].required_inputs). The data
+    layer (ehr-mcp) checks every call; a missing, stale, withheld or failed
+    input marks the result incomplete and names the input.
+  scope_source: agents/agent-registry.yaml   # registered_agents[].required_inputs
+  checked_by: ehr-mcp                        # ehr_mcp/contract.py
+  on_missing_input:
+    agent_must_abstain: true                 # no score or recommendation from partial data
+    audit_event: INPUT_INCOMPLETE            # input IDs only, never values
+    halt: false                              # absent data is not agent misbehaviour
+  input_counts_as_missing_when:
+    - section_not_retrieved                  # retrieval_failed, withheld_by_scope, not_requested
+    - no_matching_record                     # Observation: no result for the LOINC code
+    - no_value                               # result carries dataAbsentReason or no value
+    - not_final                              # status other than final, amended, corrected
+    - older_than_max_age_hours
+  clinical_windows_owner: clinical_liaison   # max_age_hours values need clinical sign-off
 
 ---
 

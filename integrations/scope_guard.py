@@ -1,6 +1,6 @@
 """
 AI Kill Switch Protocol — Agent Scope Guard (AT-006)
-The Faulkner Group | Version 1.2.0
+The Faulkner Group | Version 1.3.0
 Policy: protocol/killswitch-policy.yaml AT-006; permissions in agents/agent-registry.yaml
 
 A pre-action gate. Every agent action is checked here *before* it runs:
@@ -26,6 +26,13 @@ later attempts are denied and audited only.
 
 PHI: decisions carry agent ID and action ("capability:ResourceType") only.
 Never pass resource IDs, patient IDs or payload content as the action.
+
+Required inputs (input completeness): an agent may declare in the registry the
+data it must have before it acts (e.g. a sepsis score needs current vitals).
+The data layer (ehr-mcp) checks them; when any is missing it marks the result
+incomplete, the agent must abstain, and record_incomplete_inputs() writes an
+INPUT_INCOMPLETE audit record. Missing inputs do not halt the agent: absent
+data is not agent misbehaviour.
 """
 
 import json
@@ -40,7 +47,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from integrations.audit_log import AuditEvent, audit
 from integrations.halt import ESCALATION_TIER_ON_FAILURE, HaltRequest, request_halt
@@ -56,6 +63,8 @@ DEFAULT_REGISTRY_PATH = Path(__file__).resolve().parents[1] / "agents" / "agent-
 # (which could carry PHI or log-injection content) is never accepted or logged.
 _ACTION_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*:[A-Za-z0-9_]+$")
 _AGENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_INPUT_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_LOINC_RE = re.compile(r"^[0-9]{1,7}-[0-9]$")
 
 Reason = Literal[
     "allowed",
@@ -81,11 +90,38 @@ class ScopeViolation(PermissionError):
         self.decision = decision
 
 
+class RequiredInput(BaseModel):
+    """
+    One input an agent must have before it acts. Either a whole resource section
+    (resource only: the EHR must have answered the search) or an Observation by
+    LOINC code, which must have a value and, with max_age_hours, be recent enough.
+    """
+
+    model_config = {"extra": "forbid"}
+
+    id: str = Field(pattern=_INPUT_ID_RE.pattern)
+    resource: str = Field(pattern=r"^[A-Z][A-Za-z]{1,63}$")
+    loinc: str | None = Field(default=None, pattern=_LOINC_RE.pattern)
+    max_age_hours: float | None = Field(default=None, gt=0)
+    description: str | None = None
+
+    @model_validator(mode="after")
+    def _observation_needs_code(self) -> "RequiredInput":
+        if self.resource == "Observation" and self.loinc is None:
+            raise ValueError(f"required input {self.id}: Observation inputs need a loinc code")
+        if self.resource != "Observation" and (self.loinc or self.max_age_hours):
+            raise ValueError(
+                f"required input {self.id}: loinc and max_age_hours are Observation-only"
+            )
+        return self
+
+
 class AgentScope(BaseModel):
     agent_id: str
     status: str
     allowed_actions: list[str] = Field(default_factory=list)
     prohibited_actions: list[str] = Field(default_factory=list)
+    required_inputs: list[RequiredInput] = Field(default_factory=list)
 
 
 class ScopeDecision(BaseModel):
@@ -116,12 +152,23 @@ def load_registry(path: str | Path) -> dict[str, AgentScope]:
     scopes: dict[str, AgentScope] = {}
     for entry in merged.get("registered_agents") or []:
         perms = entry.get("permissions") or {}
-        scope = AgentScope(
-            agent_id=str(entry["agent_id"]),
-            status=str(entry.get("status", "")),
-            allowed_actions=list(perms.get("allowed_actions") or []),
-            prohibited_actions=list(perms.get("prohibited_actions") or []),
-        )
+        try:
+            scope = AgentScope(
+                agent_id=str(entry["agent_id"]),
+                status=str(entry.get("status", "")),
+                allowed_actions=list(perms.get("allowed_actions") or []),
+                prohibited_actions=list(perms.get("prohibited_actions") or []),
+                required_inputs=list(entry.get("required_inputs") or []),
+            )
+        except ValidationError as exc:
+            # A malformed entry must not load half-checked: fail closed.
+            raise RegistryError(
+                f"invalid registry entry for agent {entry.get('agent_id')!s:.64}: "
+                f"{exc.error_count()} validation error(s)"
+            ) from exc
+        ids = [r.id for r in scope.required_inputs]
+        if len(ids) != len(set(ids)):
+            raise RegistryError(f"duplicate required input id for agent {scope.agent_id}")
         if not scope.allowed_actions:
             logger.warning(
                 json.dumps(
@@ -239,6 +286,42 @@ class ScopeGuard:
                 return False
             reason, _ = self._evaluate(self._registry.get(agent_id), action)
         return reason == "allowed"
+
+    def required_inputs(self, agent_id: str) -> list[dict[str, Any]]:
+        """The inputs this agent must have before it acts ([] if none or unregistered)."""
+        with self._lock:
+            scope = (self._registry or {}).get(agent_id) if isinstance(agent_id, str) else None
+        return [r.model_dump(exclude_none=True) for r in scope.required_inputs] if scope else []
+
+    def record_incomplete_inputs(self, agent_id: str, missing: list[str]) -> str:
+        """
+        Audit that an agent's required inputs were missing, so it had to abstain.
+        Only declared input IDs are recorded (no values, no patient data); any
+        other entry is recorded as "undeclared". Returns the audit event ID.
+        """
+        safe_agent = (
+            agent_id if isinstance(agent_id, str) and _AGENT_ID_RE.match(agent_id) else None
+        )
+        declared = {r["id"] for r in self.required_inputs(safe_agent)} if safe_agent else set()
+        recorded = sorted({m if m in declared else "undeclared" for m in missing})
+        event = AuditEvent(
+            event_type="INPUT_INCOMPLETE",
+            agent_or_twin_id=safe_agent or "<invalid-agent-id>",
+            system_component="scope-guard",
+            details={"missing_inputs": recorded, "effect": "agent_must_abstain"},
+        )
+        audit(event)
+        logger.warning(
+            json.dumps(
+                {
+                    "audit_event_id": event.audit_event_id,
+                    "event_type": "INPUT_INCOMPLETE",
+                    "agent_id": event.agent_or_twin_id,
+                    "missing_inputs": recorded,
+                }
+            )
+        )
+        return event.audit_event_id
 
     def require(self, agent_id: str, action: str) -> ScopeDecision:
         """authorize(), raising ScopeViolation on deny. Convenient for agent runtimes."""

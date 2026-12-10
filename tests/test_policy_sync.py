@@ -91,3 +91,18 @@ def test_at006_matches_policy(triggers):
 def test_security_trigger_notifies_cso(policy):
     recipients = [n["notify"] for n in policy["notification_requirements"]["on_security_trigger"]]
     assert "cso" in recipients
+
+
+def test_input_completeness_matches_policy(policy):
+    """Missing inputs are audited, never halt, and the audit event type exists in the schema."""
+    section = policy["input_completeness"]
+    assert section["on_missing_input"]["halt"] is False
+    assert section["on_missing_input"]["agent_must_abstain"] is True
+    event = section["on_missing_input"]["audit_event"]
+    schema: dict = {}
+    schema_path = POLICY_PATH.parents[1] / "governance" / "audit-log-schema.yaml"
+    for doc in yaml.safe_load_all(schema_path.read_text()):
+        if doc:
+            schema.update(doc)
+    event_types = schema["base_event_schema"]["required_fields"]["event_type"]["allowed_values"]
+    assert event in event_types
