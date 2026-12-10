@@ -86,6 +86,12 @@ Source of truth: `protocol/killswitch-policy.yaml` (`trigger_conditions.automate
 
 ---
 
+## EHR Vendors
+
+Design and test for **Epic, Oracle Health (Cerner), eClinicalWorks and athenahealth**, not Epic alone. Keep FHIR calls to standard US Core searches, and keep vendor names out of trigger logic. Vendor-specific login and endpoint details belong in `ehr-mcp`.
+
+---
+
 ## Common Commands
 
 ```bash

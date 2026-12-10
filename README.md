@@ -139,7 +139,7 @@ ai-killswitch-protocol/
 |---|---|
 | **AI Agents** | Clinical decision support, care coordination, autonomous triage, medical coding, prior authorization, patient outreach, pharmacy verification |
 | **Digital Twins** | Patient-in-silico models, operational workflow twins, population health models, hospital capacity twins, surgical simulation twins |
-| **EHR Integrations** | Epic (FHIR R4), Oracle Health, Meditech (HL7 v2) |
+| **EHR Integrations** | Vendor-neutral FHIR R4 with SMART Backend Services. Designed for Epic, Oracle Health (Cerner), eClinicalWorks and athenahealth; EHR access is gated through [`ehr-mcp`](https://github.com/jsfaulkner86/ehr-mcp). Meditech (HL7 v2) planned |
 | **Data Streams** | IoT sensors, wearables, real-time bedside telemetry |
 | **Governance** | RBAC override authority, immutable audit logs, RCA templates, data retention |
 
