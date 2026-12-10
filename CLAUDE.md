@@ -63,13 +63,20 @@ Governance Audit Log (governance/audit-log-schema.yaml)
 
 ## Trigger IDs Quick Reference
 
-| Trigger | Action | Module |
-|---|---|---|
-| `AT-001` | Halt agent decision loop | `protocol/killswitch-policy.yaml` |
-| `AT-002` | Revoke tool permissions | `protocol/killswitch-policy.yaml` |
-| `AT-003` | Escalate to human reviewer | `protocol/escalation-tiers.md` |
-| `AT-004` | Suspend twin inference | `digital_twins/drift_detection.py` |
-| `AT-005` | Quarantine IoT stream + halt dependent agents | `integrations/iot_validator.py` |
+Source of truth: `protocol/killswitch-policy.yaml` (`trigger_conditions.automated_triggers`). Watchdog wiring: `agents/watchdog.yaml`. Manual triggers `MT-001`–`MT-004` are in the same policy file.
+
+| Trigger | Name | Action | Tier | Code | Status |
+|---|---|---|---|---|---|
+| `AT-001` | Confidence threshold breach | `immediate_halt` | 0 | — (threshold in `agents/confidence-threshold.yaml`) | Not implemented |
+| `AT-002` | Hallucination / clinical implausibility | `immediate_halt` | 0 | — | Not implemented |
+| `AT-003` | FHIR sync validation failure, consecutive cycles | `suspend_twin_updates` | 0 | `integrations/fhir_r4_client.py` (`validate_sync`) | Partial: fires on a single failed cycle; no consecutive-cycle counter |
+| `AT-004` | Model drift (PSI or KL divergence) | `suspend_twin_inference` | 0 | `digital_twins/drift_detection.py` | Implemented; halt call is a stub |
+| `AT-005` | Physiologically impossible IoT values | `quarantine_stream_halt_dependent_agents` | 0 | `integrations/iot_validator.py` | Implemented per reading; "sustained" not yet defined; halt call is a stub |
+| `AT-006` | Out-of-scope / unauthorized agent action | `immediate_halt_security_alert` | 0 | — | Not implemented |
+| `AT-007` | Latency SLA breach (>5000 ms, 3 consecutive) | `graceful_halt` | 1 | — | Not implemented |
+| `AT-008` | Runaway loop (>50 iterations) | `immediate_halt` | 0 | — | Not implemented |
+
+**Open spec conflict, AT-003 threshold:** the policy says "fails validation for >2 consecutive cycles" with `threshold: 2`. `digital_twins/fhir-sync-validation.yaml` and the README say 2 consecutive failures. Resolve this in the policy file before implementing the counter.
 
 ---
 
@@ -103,7 +110,7 @@ Sibling repos that share this repo's standards (CI, issue forms, scrub check, CO
 
 - Do not log PHI fields (name, MRN, DOB, diagnosis) — use pseudonymized IDs only
 - Do not remove or alter the `_audit_log()` call sequence — audit must fire before halt
-- Do not change trigger IDs (`AT-001` through `AT-005`) without updating `protocol/killswitch-policy.yaml`
+- Do not change trigger IDs (`AT-001` through `AT-008`) without updating `protocol/killswitch-policy.yaml` first
 - Do not add new plausibility rules to `iot_validator.py` without a matching test in `tests/test_iot_validator.py`
 - Do not mock the audit log in production — only mock in tests
 - Do not commit `.scrub-terms` or any client name — `tools/scrub_check.py` enforces this
