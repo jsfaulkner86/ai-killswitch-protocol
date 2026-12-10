@@ -56,10 +56,16 @@ Anomaly Detected  →  Watchdog Fires  →  Agent Halted (<500ms)  →  Audit Lo
 Most AI governance frameworks tell you *what* to do. AKSP tells your system *exactly what to execute* — with SLAs, role-based authority, immutable audit trails, and a tested path back to operation.
 
 - ⚡ **Tier 0 auto-halt in ≤500ms** — no human required
-- 🔒 **Immutable audit logs** — SHA-256 chain hash, WORM-compliant storage
+- 🔒 **Tamper-evident audit logs**: append-only and SHA-256 hash-chained, so any edit, deletion or reordering is detectable. Production deployments must also ship records to write-once (WORM) storage, which the deployment provides
 - 🏥 **EHR-native** — Epic FHIR R4 webhooks, graceful disconnect on halt
 - 👩‍⚕️ **Clinician-first** — Override authority flows from bedside to boardroom
 - 📋 **Regulation-ready** — HIPAA, FDA 21 CFR Part 11, ISO 13485, ONC HTI-1
+
+---
+
+## Use Cases
+
+**[Use cases →](./docs/use-cases.md)**: 16 clinical and operational scenarios, from remote postpartum blood pressure monitoring to an agent attempting to place an order. Each one shows the trigger that fires, what AKSP does, who is notified, the evidence it leaves, and whether it is implemented, partial or specified only.
 
 ---
 
@@ -133,7 +139,7 @@ ai-killswitch-protocol/
 |---|---|
 | **AI Agents** | Clinical decision support, care coordination, autonomous triage, medical coding, prior authorization, patient outreach, pharmacy verification |
 | **Digital Twins** | Patient-in-silico models, operational workflow twins, population health models, hospital capacity twins, surgical simulation twins |
-| **EHR Integrations** | Epic (FHIR R4), Oracle Health, Meditech (HL7 v2) |
+| **EHR Integrations** | Vendor-neutral FHIR R4 with SMART Backend Services. Designed for Epic, Oracle Health (Cerner), eClinicalWorks and athenahealth; EHR access is gated through [`ehr-mcp`](https://github.com/jsfaulkner86/ehr-mcp). Meditech (HL7 v2) planned |
 | **Data Streams** | IoT sensors, wearables, real-time bedside telemetry |
 | **Governance** | RBAC override authority, immutable audit logs, RCA templates, data retention |
 

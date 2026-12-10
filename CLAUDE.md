@@ -80,9 +80,17 @@ Source of truth: `protocol/killswitch-policy.yaml` (`trigger_conditions.automate
 
 **AT-006 scope guard:** every agent action must call `scope_guard.authorize(agent_id, "capability:ResourceType")` before it runs. Deny by default; `prohibited_actions` wins over `allowed_actions`. A new agent needs a `permissions` block in the registry or every action it takes halts it. EHR reads are gated in `ehr-mcp` (`ehr_mcp/killswitch.py`), which maps each MCP tool to `fhir.read:<ResourceType>`; keep action names in this registry aligned with that mapping. Never put resource IDs, patient IDs or free text in the action string.
 
+**Input completeness (policy `input_completeness`):** agents may declare `required_inputs` in the registry (LOINC code plus `max_age_hours`, or a whole section). `ehr-mcp` checks them on every patient-context call; if any is missing the agent must abstain and `ScopeGuard.record_incomplete_inputs()` writes `INPUT_INCOMPLETE` (input IDs only). It never halts. `max_age_hours` values are clinical decisions: do not change them without the agent's clinical liaison.
+
 **Audit store:** `integrations/audit_log.py`, append-only, hash-chained JSONL at `AUDIT_LOG_FILE_PATH`; every record is also emitted on logger `aksp.audit` for SIEM forwarding. Verify a file with `python -m integrations.audit_log <path>`.
 
 **Policy sync:** `tests/test_policy_sync.py` fails if code constants (AT-003 threshold, halt actions, tier SLAs, escalation tier) drift from `protocol/killswitch-policy.yaml`. Change the policy first, then the code.
+
+---
+
+## EHR Vendors
+
+Design and test for **Epic, Oracle Health (Cerner), eClinicalWorks and athenahealth**, not Epic alone. Keep FHIR calls to standard US Core searches, and keep vendor names out of trigger logic. Vendor-specific login and endpoint details belong in `ehr-mcp`.
 
 ---
 

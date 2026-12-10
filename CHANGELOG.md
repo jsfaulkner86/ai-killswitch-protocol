@@ -9,12 +9,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — input completeness (policy v1.3.0)
+- Agents declare `required_inputs` in `agents/agent-registry.yaml`: an Observation by LOINC code with an optional maximum age, or a whole section. Malformed or duplicate entries fail the registry closed.
+- `ScopeGuard.required_inputs()` and `ScopeGuard.record_incomplete_inputs()`; the latter writes an `INPUT_INCOMPLETE` audit event (declared input IDs only). Not a halt trigger.
+- Policy section `input_completeness`: missing inputs are audited and the agent must abstain. Checked by `ehr-mcp` 0.3.0.
+- agt-001 declares heart rate, respiratory rate, temperature and systolic BP; the maximum ages are placeholders pending clinical liaison sign-off.
+- Use case 6a; use case 5 now notes per-agent token scopes in `ehr-mcp`.
+
+### Added — documentation
+- README and `docs/compliance-mapping.md` no longer present WORM storage as built in: the repo provides a tamper-evident hash chain, and WORM storage is a production deployment requirement.
+- `docs/use-cases.md`: 16 industry use cases for reviewers, each with trigger, behaviour, notifications, evidence and implementation status (implemented, partial or specified).
+
 ### Added — AT-006 unauthorized agent action (policy v1.2.0)
 - **Scope guard** (`integrations/scope_guard.py`): a deny-by-default gate every agent action passes before it runs. A denied action never executes; it fires AT-006 (audit, immediate halt of the agent, security alert).
 - **Machine-readable permissions** for agt-001 to agt-003 in `agents/agent-registry.yaml`, translated from each agent's written scope, with its PROHIBITED red lines as explicit deny rules.
 - Fail closed: unregistered agents, non-ACTIVE agents, malformed requests and agents with no permissions are denied and halted. An unreadable registry denies every action.
 - A halted agent that keeps acting re-issues the halt once and escalates to Tier 2.
 - Security alerts also go to the CSO (SMS + email) and to the SIEM under a `security` category.
+- `permits()`: a side-effect-free check (no audit, no halt) so a gateway can narrow a request to what the agent may see before authorizing it.
 - Enforcement point: the `ehr-mcp` gateway calls the scope guard on every tool call before any FHIR request (`AKSP_ENFORCEMENT=required`, `AKSP_AGENT_ID` set per deployment).
 
 ### Added — halt execution and audit store (policy v1.1.0)
